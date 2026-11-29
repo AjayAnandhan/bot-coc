@@ -34,9 +34,9 @@ public final class Commande extends BroadcastReceiver {
                     try {
                         Img img = s != null ? s.image(500) : null;
                         if (img == null) {
-                            Journal.log("Capture : pas d'image (partage d'écran fermé ?)");
+                            Journal.log("Capture: no image (screen sharing closed?)");
                         } else {
-                            Journal.log("Capture : " + Combat.sauver(img, "ecran") + " (" + img.w + "×" + img.h + ")");
+                            Journal.log("Capture: " + Combat.sauver(img, "ecran") + " (" + img.w + "×" + img.h + ")");
                         }
                     } finally {
                         if (s != null && !Controle.enMarche()) s.veille(true);

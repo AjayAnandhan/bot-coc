@@ -427,8 +427,8 @@ final class Chiffres {
 
         @Override
         public String toString() {
-            String t = espaces(or) + " or · " + espaces(elixir) + " élixir · " + espaces(noir) + " noir";
-            if (!parRessource()) t += " = " + espaces(total()) + " au total";
+            String t = espaces(or) + " gold · " + espaces(elixir) + " elixir · " + espaces(noir) + " dark";
+            if (!parRessource()) t += " = " + espaces(total()) + " total";
             return t;
         }
 
@@ -445,7 +445,7 @@ final class Chiffres {
         String s = Long.toString(n);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
-            if (i > 0 && (s.length() - i) % 3 == 0) sb.append(' ');
+            if (i > 0 && (s.length() - i) % 3 == 0) sb.append(',');
             sb.append(s.charAt(i));
         }
         return sb.toString();
@@ -455,15 +455,15 @@ final class Chiffres {
         String t;
         if (Butin.parRessource()) {
             List<String> parts = new ArrayList<>();
-            if (Config.minOr >= 0) parts.add("or ≥ " + espaces(Config.minOr));
-            if (Config.minElixir >= 0) parts.add("élixir ≥ " + espaces(Config.minElixir));
-            if (Config.minNoir >= 0) parts.add("noir ≥ " + espaces(Config.minNoir));
-            t = "attaque si " + String.join(" et ", parts);
-            if (Config.butinMinTotal > 0) t += " et or + élixir + " + Config.POIDS_NOIR + " × noir ≥ " + espaces(Config.butinMinTotal);
+            if (Config.minOr >= 0) parts.add("gold ≥ " + espaces(Config.minOr));
+            if (Config.minElixir >= 0) parts.add("elixir ≥ " + espaces(Config.minElixir));
+            if (Config.minNoir >= 0) parts.add("dark ≥ " + espaces(Config.minNoir));
+            t = "attack if " + String.join(" and ", parts);
+            if (Config.butinMinTotal > 0) t += " and gold + elixir + " + Config.POIDS_NOIR + " × dark ≥ " + espaces(Config.butinMinTotal);
         } else if (Config.butinMinTotal > 0) {
-            t = "attaque si or + élixir + " + Config.POIDS_NOIR + " × noir ≥ " + espaces(Config.butinMinTotal);
+            t = "attack if gold + elixir + " + Config.POIDS_NOIR + " × dark ≥ " + espaces(Config.butinMinTotal);
         } else {
-            t = "attaque le premier village trouvé (pas de butin minimum)";
+            t = "attack the first village found (no minimum loot)";
         }
         return t;
     }

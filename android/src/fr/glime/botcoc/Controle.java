@@ -127,28 +127,28 @@ final class Controle {
             if (Config.village.equals("auto")) {
                 Boolean n = Combat.detecterVillage(tel, 30);
                 if (n == null) {
-                    fin = "Village pas reconnu : ouvre le village principal, puis relance.";
+                    fin = "Village not recognised: open the main village, then start again.";
                     Journal.log(fin);
                     return;
                 }
-                Journal.log("Village détecté : " + (n ? "base des ouvriers" : "village principal"));
+                Journal.log("Village detected: " + (n ? "Builder Base" : "main village"));
                 nuit = n;
             }
             double duree = nuit ? 0 : Config.duree;     // base des ouvriers : combat jusqu'au bout
             Combat.boucle(tel, Config.attaques, Config.debug, nuit, duree);
-            fin = "Fin : " + faites + " attaque(s) terminée(s).";
+            fin = "Done: " + faites + " attack(s) finished.";
         } catch (Arret a) {
-            Journal.log("Arrêt demandé.");
+            Journal.log("Stop requested.");
         } catch (Combat.Fin f) {
             fin = f.getMessage();
             Journal.log(fin);
         } catch (Bloque b) {
-            fin = "Bloqué : " + b.getMessage();
+            fin = "Blocked: " + b.getMessage();
             Journal.log(fin);
         } catch (Throwable t) {
             StringWriter sw = new StringWriter();
             t.printStackTrace(new PrintWriter(sw));
-            fin = "Erreur : " + t;
+            fin = "Error: " + t;
             Journal.log(fin);
             for (String l : sw.toString().split("\n")) {
                 if (l.contains("fr.glime")) Journal.log("    " + l.trim());

@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
     private TextView alerte, bouton, nombre, mot, petits, titreJournal, phase, detail, journal;
     private ScrollView defileJournal;
     private LinearLayout etatVue;
-    private String phaseTexte = "Prêt", detailTexte = "Choisis les réglages puis lance le bot.";
+    private String phaseTexte = "Ready", detailTexte = "Choose your settings, then start the bot.";
     private final Controle.Ecouteur ecouteur = () -> runOnUiThread(this::maj);
     private final Journal.Ecouteur ecouteurJournal = l -> runOnUiThread(() -> {
         suivrePhase(l);
@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
 
     private TextView titre(String s) {
         TextView t = texte(12, DOUX, false);
-        t.setText(s.toUpperCase(Locale.FRANCE));
+        t.setText(s.toUpperCase(Locale.US));
         t.setLetterSpacing(0.08f);
         t.setPadding(px(10), 0, 0, 0);
         return t;
@@ -173,7 +173,7 @@ public final class MainActivity extends Activity {
         return bloc;
     }
 
-    private static String millions(double v) { return String.format(Locale.FRANCE, "%.1f M", v); }
+    private static String millions(double v) { return String.format(Locale.US, "%.1f M", v); }
 
     private boolean ouvriers() { return prefs.getString("village", "auto").equals("ouvriers"); }
 
@@ -204,28 +204,28 @@ public final class MainActivity extends Activity {
         col.addView(choix("Auto", () -> prefs.getString("village", "auto").equals("auto"),
                 () -> prefs.edit().putString("village", "auto").apply()), marge(-1, px(40), 8));
         LinearLayout villages = new LinearLayout(this);
-        villages.addView(choix("Principal", () -> prefs.getString("village", "auto").equals("principal"),
+        villages.addView(choix("Main", () -> prefs.getString("village", "auto").equals("principal"),
                 () -> prefs.edit().putString("village", "principal").apply()), new LinearLayout.LayoutParams(0, px(40), 1));
         View e1 = new View(this);
         villages.addView(e1, new LinearLayout.LayoutParams(px(6), 1));
-        villages.addView(choix("Ouvriers", this::ouvriers,
+        villages.addView(choix("Builder", this::ouvriers,
                 () -> prefs.edit().putString("village", "ouvriers").apply()), new LinearLayout.LayoutParams(0, px(40), 1));
         col.addView(villages, marge(-1, -2, 6));
 
-        col.addView(reglage("Attaques", () -> prefs.getInt("attaques", 14) == 0 ? "sans fin" : String.valueOf(prefs.getInt("attaques", 14)),
+        col.addView(reglage("Attacks", () -> prefs.getInt("attaques", 14) == 0 ? "endless" : String.valueOf(prefs.getInt("attaques", 14)),
                 () -> (double) prefs.getInt("attaques", 14), 0, 60, 1,
                 v -> prefs.edit().putInt("attaques", (int) Math.round(v)).apply(), () -> true), marge(-1, -2, 16));
-        col.addView(reglage("Durée max d'un combat", () -> prefs.getInt("duree", 29) == 0 ? "sans limite" : prefs.getInt("duree", 29) + " s",
+        col.addView(reglage("Max battle duration", () -> prefs.getInt("duree", 29) == 0 ? "no limit" : prefs.getInt("duree", 29) + " s",
                 () -> (double) prefs.getInt("duree", 29), 0, 180, 1,
                 v -> prefs.edit().putInt("duree", (int) Math.round(v)).apply(), () -> !ouvriers()), marge(-1, -2, 14));
-        col.addView(reglage("Capituler sans destruction depuis", () -> prefs.getInt("fige", 6) == 0 ? "jamais" : prefs.getInt("fige", 6) + " s",
+        col.addView(reglage("Surrender with no damage after", () -> prefs.getInt("fige", 6) == 0 ? "never" : prefs.getInt("fige", 6) + " s",
                 () -> (double) prefs.getInt("fige", 6), 0, 60, 1,
                 v -> prefs.edit().putInt("fige", (int) Math.round(v)).apply(), () -> !ouvriers()), marge(-1, -2, 14));
 
         LinearLayout butin = new LinearLayout(this);
         butin.setGravity(Gravity.CENTER_VERTICAL);
-        butin.addView(titre("Butin minimum"), new LinearLayout.LayoutParams(0, -2, 1));
-        Switch parRessource = interrupteur("Par ressource", () -> prefs.getBoolean("parRessource", false),
+        butin.addView(titre("Minimum loot"), new LinearLayout.LayoutParams(0, -2, 1));
+        Switch parRessource = interrupteur("Per resource", () -> prefs.getBoolean("parRessource", false),
                 c -> prefs.edit().putBoolean("parRessource", c).apply());
         butin.addView(parRessource);
         reglables.add(parRessource);
@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
                 v -> prefs.edit().putFloat("butin", (float) (Math.round(v * 10) / 10.0)).apply(),
                 () -> !ouvriers() && !prefs.getBoolean("parRessource", false)), marge(-1, -2, 8));
         LinearLayout ressources = new LinearLayout(this);
-        String[][] r = {{"Or", "avecOr", "1"}, {"Élixir", "avecElixir", "0"}, {"Noir", "avecNoir", "1"}};
+        String[][] r = {{"Gold", "avecOr", "1"}, {"Elixir", "avecElixir", "0"}, {"Dark", "avecNoir", "1"}};
         for (int i = 0; i < r.length; i++) {
             String cle = r[i][1];
             boolean defaut = r[i][2].equals("1");
@@ -246,13 +246,13 @@ public final class MainActivity extends Activity {
         }
         majs.add(() -> ressources.setVisibility(!ouvriers() && prefs.getBoolean("parRessource", false) ? View.VISIBLE : View.GONE));
         col.addView(ressources, marge(-1, -2, 8));
-        col.addView(reglage("Or", () -> millions(prefs.getFloat("butinOr", 1f)), () -> (double) prefs.getFloat("butinOr", 1f), 0, 3, 0.1,
+        col.addView(reglage("Gold", () -> millions(prefs.getFloat("butinOr", 1f)), () -> (double) prefs.getFloat("butinOr", 1f), 0, 3, 0.1,
                 v -> prefs.edit().putFloat("butinOr", (float) (Math.round(v * 10) / 10.0)).apply(),
                 () -> !ouvriers() && prefs.getBoolean("parRessource", false) && prefs.getBoolean("avecOr", true)), marge(-1, -2, 12));
-        col.addView(reglage("Élixir", () -> millions(prefs.getFloat("butinElixir", 1f)), () -> (double) prefs.getFloat("butinElixir", 1f), 0, 3, 0.1,
+        col.addView(reglage("Elixir", () -> millions(prefs.getFloat("butinElixir", 1f)), () -> (double) prefs.getFloat("butinElixir", 1f), 0, 3, 0.1,
                 v -> prefs.edit().putFloat("butinElixir", (float) (Math.round(v * 10) / 10.0)).apply(),
                 () -> !ouvriers() && prefs.getBoolean("parRessource", false) && prefs.getBoolean("avecElixir", false)), marge(-1, -2, 12));
-        col.addView(reglage("Noir", () -> Chiffres.espaces(prefs.getInt("butinNoir", 8000)), () -> (double) prefs.getInt("butinNoir", 8000), 0, 20000, 500,
+        col.addView(reglage("Dark", () -> Chiffres.espaces(prefs.getInt("butinNoir", 8000)), () -> (double) prefs.getInt("butinNoir", 8000), 0, 20000, 500,
                 v -> prefs.edit().putInt("butinNoir", (int) Math.round(v)).apply(),
                 () -> !ouvriers() && prefs.getBoolean("parRessource", false) && prefs.getBoolean("avecNoir", true)), marge(-1, -2, 12));
 
@@ -277,9 +277,9 @@ public final class MainActivity extends Activity {
 
         LinearLayout tete = new LinearLayout(this);
         tete.setGravity(Gravity.CENTER_VERTICAL);
-        titreJournal = titre("État");
+        titreJournal = titre("Status");
         tete.addView(titreJournal, new LinearLayout.LayoutParams(0, -2, 1));
-        tete.addView(interrupteur("Historique", () -> prefs.getBoolean("historique", false),
+        tete.addView(interrupteur("History", () -> prefs.getBoolean("historique", false),
                 c -> prefs.edit().putBoolean("historique", c).apply()));
         col.addView(tete, marge(-1, -2, 16));
 
@@ -341,23 +341,23 @@ public final class MainActivity extends Activity {
         boolean marche = Controle.enMarche();
         boolean a = accessibiliteActive();
         alerte.setVisibility(a ? View.GONE : View.VISIBLE);
-        alerte.setText("Le service d'accessibilité Bot CoC est coupé : touche ici pour l'allumer.");
-        bouton.setText(marche ? "■  Arrêter" : "▶  Lancer");
+        alerte.setText("The Bot CoC accessibility service is off: tap here to turn it on.");
+        bouton.setText(marche ? "■  Stop" : "▶  Start");
         bouton.setTextColor(marche ? VIOLET_CLAIR : 0xFFFFFFFF);
         bouton.setBackground(fond(marche ? NOIR : VIOLET, px(14), VIOLET, marche ? px(2) : 0));
         int n = marche ? Controle.attaque : Controle.faites;
         nombre.setText(String.valueOf(n));
-        mot.setText(n > 1 ? "attaques" : "attaque");
+        mot.setText(n > 1 ? "attacks" : "attack");
         int b = Controle.blocages;
-        petits.setText(Controle.suivants + " Suivant · " + b + (b > 1 ? " blocages" : " blocage"));
+        petits.setText(Controle.suivants + " Next · " + b + (b > 1 ? " blocks" : " block"));
         toutMettreAJour();
         majJournal();
     }
 
     private static int couleurDe(String l) {
-        if (l.matches(".*(Bloqué|impossible|Erreur|Error).*")) return ROUGE;
-        if (l.matches(".*(Fin :|vérifié : tout est posé|Village principal :|Base des ouvriers).*")) return VERT;
-        if (l.matches(".*(Attaque n°|→).*")) return VIOLET_CLAIR;
+        if (l.matches(".*(Blocked|can't place|Error).*")) return ROUGE;
+        if (l.matches(".*(Done:|checked: everything is deployed|Main village:|Builder Base).*")) return VERT;
+        if (l.matches(".*(Attack #|→).*")) return VIOLET_CLAIR;
         return GRIS_JOURNAL;
     }
 
@@ -365,35 +365,35 @@ public final class MainActivity extends Activity {
     private void suivrePhase(String l) {
         String t = l.replaceFirst("^\\d\\d:\\d\\d:\\d\\d\\s+", "").trim();
         if (t.isEmpty()) return;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^Attaque n°(\\d+)").matcher(t);
-        if (m.find()) phaseTexte = "Attaque " + m.group(1) + " : recherche d'un village";
-        else if (t.startsWith("Village détecté")) {
-            String v = t.replace("Village détecté : ", "");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^Attack #(\\d+)").matcher(t);
+        if (m.find()) phaseTexte = "Attack " + m.group(1) + ": looking for a village";
+        else if (t.startsWith("Village detected")) {
+            String v = t.replace("Village detected: ", "");
             phaseTexte = v.isEmpty() ? v : Character.toUpperCase(v.charAt(0)) + v.substring(1);
-        } else if (t.contains("→ suivant")) phaseTexte = "Village suivant (pas assez de butin)";
-        else if (t.startsWith("butin")) phaseTexte = "Village trouvé";
-        else if (t.matches("^(barre|armée|vue haut|vue bas :.*touches|il reste|vérifié).*")) phaseTexte = "Pose des troupes";
-        else if (t.matches(".*(sorts sur|pas de troupes visibles).*")) phaseTexte = "Sorts lancés, combat en cours";
-        else if (t.contains("compétences")) phaseTexte = "Combat en cours";
-        else if (t.contains("vitesse ×4")) phaseTexte = "Combat en cours (×4)";
-        else if (t.matches(".*(capituler|→ confirmer).*")) phaseTexte = "Capitulation";
-        else if (t.matches(".*(→ rentrer|déjà revenu).*")) phaseTexte = "Retour au village";
-        else if (t.startsWith("Bloqué")) phaseTexte = "Bloqué, je réessaie";
-        else if (t.contains("jeu caché")) phaseTexte = "En pause : le jeu est caché";
-        else if (t.contains("premier plan")) phaseTexte = "Retour au jeu";
-        else if (t.startsWith("Fin :")) phaseTexte = "Terminé";
-        else if (t.startsWith("Arrêt demandé")) phaseTexte = "Arrêté";
-        else if (t.matches(".*→ (combat|trouver|attaquer).*")) phaseTexte = "Recherche d'un village";
+        } else if (t.contains("→ next")) phaseTexte = "Next village (not enough loot)";
+        else if (t.startsWith("butin")) phaseTexte = "Village found";
+        else if (t.matches("^(bar|army|top view|bottom view:.*taps|still missing|checked).*")) phaseTexte = "Deploying troops";
+        else if (t.matches(".*(spells on|no visible troops).*")) phaseTexte = "Spells cast, battle in progress";
+        else if (t.contains("abilities")) phaseTexte = "Battle in progress";
+        else if (t.contains("speed ×4")) phaseTexte = "Battle in progress (×4)";
+        else if (t.matches(".*(surrender|→ confirm).*")) phaseTexte = "Surrendering";
+        else if (t.matches(".*(→ go home|already back).*")) phaseTexte = "Returning to the village";
+        else if (t.startsWith("Blocked")) phaseTexte = "Blocked, retrying";
+        else if (t.contains("game hidden")) phaseTexte = "Paused: the game is hidden";
+        else if (t.contains("foreground")) phaseTexte = "Back in the game";
+        else if (t.startsWith("Done:")) phaseTexte = "Finished";
+        else if (t.startsWith("Stop requested")) phaseTexte = "Stopped";
+        else if (t.matches(".*→ (combat|trouver|attaquer).*")) phaseTexte = "Looking for a village";
         detailTexte = t;
     }
 
     private void majJournal() {
         boolean historique = prefs.getBoolean("historique", false);
-        titreJournal.setText((historique ? "Journal" : "État").toUpperCase(Locale.FRANCE));
+        titreJournal.setText((historique ? "Log" : "Status").toUpperCase(Locale.US));
         defileJournal.setVisibility(historique ? View.VISIBLE : View.GONE);
         etatVue.setVisibility(historique ? View.GONE : View.VISIBLE);
         phase.setText(phaseTexte);
-        phase.setTextColor(phaseTexte.contains("Bloqué") ? ROUGE : phaseTexte.equals("Terminé") ? VERT : 0xFFFFFFFF);
+        phase.setTextColor(phaseTexte.contains("Blocked") ? ROUGE : phaseTexte.equals("Finished") ? VERT : 0xFFFFFFFF);
         detail.setText(detailTexte);
         if (!historique) return;
         SpannableStringBuilder sb = new SpannableStringBuilder();
@@ -416,7 +416,7 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             return;
         }
-        phaseTexte = "Démarrage";
+        phaseTexte = "Starting";
         detailTexte = "";
         Intent jeu = getPackageManager().getLaunchIntentForPackage(Config.JEU);
         if (jeu != null) startActivity(jeu);

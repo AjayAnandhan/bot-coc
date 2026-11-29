@@ -34,7 +34,7 @@ final class Acces {
             if (Settings.Secure.getInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) {
                 Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
             }
-            Journal.log("Service d'accessibilité Bot CoC remis.");
+            Journal.log("Bot CoC accessibility service re-enabled.");
             return true;
         } catch (RuntimeException e) {
             return false;

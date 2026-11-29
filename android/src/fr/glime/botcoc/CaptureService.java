@@ -73,8 +73,8 @@ public final class CaptureService extends Service {
         Fichiers.installer(this);
         Acces.assurer(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CANAL, "Bot en marche", NotificationManager.IMPORTANCE_LOW));
-        nm.createNotificationChannel(new NotificationChannel(CANAL_FIN, "Fin du bot", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CANAL, "Bot running", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CANAL_FIN, "Bot finished", NotificationManager.IMPORTANCE_DEFAULT));
         fil = new HandlerThread("capture");
         fil.start();
         handler = new Handler(fil.getLooper());
@@ -98,7 +98,7 @@ public final class CaptureService extends Service {
             int code = intent.getIntExtra("code", 0);
             Intent data = intent.getParcelableExtra("data", Intent.class);
             if (!demarrer(code, data)) {
-                Journal.log("Partage d'écran refusé.");
+                Journal.log("Screen sharing refused.");
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -119,7 +119,7 @@ public final class CaptureService extends Service {
         projection.registerCallback(new MediaProjection.Callback() {
             @Override
             public void onStop() {
-                Journal.log("Partage d'écran arrêté.");
+                Journal.log("Screen sharing stopped.");
                 Controle.arreter();
                 fermer();
                 stopSelf();
@@ -155,8 +155,8 @@ public final class CaptureService extends Service {
 
     String bilan() {
         synchronized (verrou) {
-            return demandes == 0 ? "aucune image" : String.format(java.util.Locale.FRANCE,
-                    "%d images, attente moyenne %.0f ms, %d réveils", demandes, (double) attenteTotale / demandes, reveils);
+            return demandes == 0 ? "no image" : String.format(java.util.Locale.US,
+                    "%d images, average wait %.0f ms, %d wake-ups", demandes, (double) attenteTotale / demandes, reveils);
         }
     }
 
@@ -275,9 +275,9 @@ public final class CaptureService extends Service {
 
     private Notification notification() {
         boolean marche = Controle.enMarche();
-        String titre = marche ? "Bot CoC : attaque " + Controle.attaque + (Controle.total > 0 ? " / " + Controle.total : "") : "Bot CoC prêt";
-        String texte = marche ? Controle.suivants + " Suivant · " + Controle.blocages + " blocage" + (Controle.blocages > 1 ? "s" : "")
-                : "Partage d'écran ouvert : lance le bot depuis la pastille";
+        String titre = marche ? "Bot CoC: attack " + Controle.attaque + (Controle.total > 0 ? " / " + Controle.total : "") : "Bot CoC ready";
+        String texte = marche ? Controle.suivants + " Next · " + Controle.blocages + " block" + (Controle.blocages > 1 ? "s" : "")
+                : "Screen sharing open: start the bot from the floating pill";
         Intent ouvrir = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Notification.Builder b = new Notification.Builder(this, CANAL)
                 .setSmallIcon(R.drawable.icone)
@@ -287,9 +287,9 @@ public final class CaptureService extends Service {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, ouvrir, PendingIntent.FLAG_IMMUTABLE));
         if (marche) {
-            b.addAction(new Notification.Action.Builder(null, "Arrêter", action(ARRETER)).build());
+            b.addAction(new Notification.Action.Builder(null, "Stop", action(ARRETER)).build());
         } else {
-            b.addAction(new Notification.Action.Builder(null, "Fermer", action(FERMER)).build());
+            b.addAction(new Notification.Action.Builder(null, "Close", action(FERMER)).build());
         }
         return b.build();
     }
@@ -302,7 +302,7 @@ public final class CaptureService extends Service {
         if (e == Controle.Etat.ARRETE && etatPrecedent != Controle.Etat.ARRETE && Controle.derniereFin != null) {
             Notification fin = new Notification.Builder(this, CANAL_FIN)
                     .setSmallIcon(R.drawable.icone)
-                    .setContentTitle("Bot CoC arrêté")
+                    .setContentTitle("Bot CoC stopped")
                     .setContentText(Controle.derniereFin)
                     .setStyle(new Notification.BigTextStyle().bigText(Controle.derniereFin))
                     .setAutoCancel(true)

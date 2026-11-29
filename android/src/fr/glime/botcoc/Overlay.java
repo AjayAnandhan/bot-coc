@@ -215,7 +215,7 @@ final class Overlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         lpPanneau.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lpPanneau.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        lpPanneau.setTitle("Bot CoC panneau");
+        lpPanneau.setTitle("Bot CoC panel");
     }
 
     /** Glisser la pastille la déplace ; la toucher ouvre ou ferme le panneau. */
@@ -383,15 +383,15 @@ final class Overlay {
         ((GradientDrawable) point.getBackground()).setColor(couleur);
         gros.setText(String.valueOf(n));
         int b = Controle.blocages;
-        details.setText("/ " + total + " attaques · " + Controle.suivants + " Suivant · " + b + " blocage" + (b > 1 ? "s" : ""));
-        bouton.setText(marche ? "Arrêter" : "Lancer");
+        details.setText("/ " + total + " attacks · " + Controle.suivants + " Next · " + b + " block" + (b > 1 ? "s" : ""));
+        bouton.setText(marche ? "Stop" : "Start");
         majVisibilite();
     }
 
     static int couleurDe(String l) {
-        if (l.matches(".*(Bloqué|impossible|Erreur|Error).*")) return ROUGE;
-        if (l.matches(".*(Fin :|vérifié : tout est posé|Village principal :|Base des ouvriers).*")) return VERT;
-        if (l.matches(".*(Attaque n°|→).*")) return MAUVE;
+        if (l.matches(".*(Blocked|can't place|Error).*")) return ROUGE;
+        if (l.matches(".*(Done:|checked: everything is deployed|Main village:|Builder Base).*")) return VERT;
+        if (l.matches(".*(Attack #|→).*")) return MAUVE;
         return JOURNAL;
     }
 

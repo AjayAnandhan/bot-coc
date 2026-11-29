@@ -67,7 +67,7 @@ final class Fichiers {
                 }
             }
         } catch (IOException e) {
-            Journal.log("Modèles du bot illisibles : " + e.getMessage());
+            Journal.log("Bot templates unreadable: " + e.getMessage());
         }
         Config.debugDossier().mkdirs();
     }

@@ -385,7 +385,7 @@ final class Cartes {
             if (c.connue != null || !(aNombre(c) || c.heros || c.sort != null)) continue;
             File[] fs = dossierCartes().listFiles();
             if (fs != null && fs.length >= 60) break;
-            String nom = "appris_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.FRANCE).format(new Date()) + "_" + c.x0;
+            String nom = "appris_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + "_" + c.x0;
             if (ecran.zone(c.x0, c.y0, c.x1, c.y1).ecrire(new File(dossierCartes(), nom + ".png"))) {
                 c.connue = nom;
                 nouvelles++;
@@ -393,7 +393,7 @@ final class Cartes {
         }
         if (nouvelles > 0) {
             synchronized (Cartes.class) { modeles = null; }
-            Journal.log("  " + nouvelles + " nouvelle(s) carte(s) mémorisée(s)");
+            Journal.log("  " + nouvelles + " new card(s) learned");
         }
     }
 

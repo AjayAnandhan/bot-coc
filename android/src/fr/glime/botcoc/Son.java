@@ -27,7 +27,7 @@ final class Son {
             }
             coupe = oui;
         } catch (RuntimeException e) {
-            Journal.log("Son : " + e.getMessage());
+            Journal.log("Sound: " + e.getMessage());
         }
     }
 

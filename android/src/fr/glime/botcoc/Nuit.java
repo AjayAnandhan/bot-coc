@@ -57,7 +57,7 @@ final class Nuit {
 
         int[] point(int h) { return new int[]{(x0 + x1) / 2, (int) (0.865 * h)}; }
 
-        String decrire() { return heros ? "héros" : "camp " + rang; }
+        String decrire() { return heros ? "hero" : "camp " + rang; }
     }
 
     /** Places des cartes apprises au début du combat : x du héros, x de chaque place de camp. */
@@ -217,6 +217,18 @@ final class Nuit {
     }
 
     /** État d'une carte de camp d'après le fond de sa marge gauche et les couleurs du dessin. */
+    /** Card state in English, for log lines only (the internal values stay as they are). */
+    static String etatEn(String e) {
+        switch (e) {
+            case "dispo": return "available";
+            case "posee": case "pose": return "deployed";
+            case "utilisee": return "used";
+            case "grise": return "greyed out";
+            case "mort": return "dead";
+            default: return e;
+        }
+    }
+
     static String etatCamp(Bas bas, double x0, double larg) {
         int h = bas.h;
         Img zone = bas.z((int) (x0 + 0.03 * larg), (int) (0.87 * h), (int) (x0 + 0.15 * larg), (int) (0.95 * h));
@@ -773,9 +785,9 @@ final class Nuit {
             abandonnees.clear();
             competences.clear();
             List<CarteNuit> aPoser = dispo(barre);
-            log("  étape " + etape + " : " + (aPoser.isEmpty() ? "rien à poser" : decrire(aPoser)));
+            log("  stage " + etape + " : " + (aPoser.isEmpty() ? "nothing to deploy" : decrire(aPoser)));
             if (aPoser.isEmpty()) return;
-            if (!Combat.dezoomer(tel)) log("  je ne peux pas dézoomer moi-même : dézoome à fond à la main (le jeu garde le zoom)");
+            if (!Combat.dezoomer(tel)) log("  I can't zoom out by myself: zoom all the way out by hand (the game keeps the zoom)");
             Places ancien = places;
             if (etape == 1) places = null;
             Object[] r = lire(tel.capture());
@@ -788,12 +800,12 @@ final class Nuit {
             if (!barre.valide()) throw new FinDuCombat();
             Object[] v = etape >= 2 ? Combat.lireVitesse(ecran) : null;
             facteur = v != null && "4x".equals(v[0]) ? 4.0 : 1.0;
-            if (facteur > 1) log("  combat déjà en ×4 : compétences 4 fois plus rapprochées (même rythme dans le jeu)");
+            if (facteur > 1) log("  battle already at ×4: abilities fired 4 times closer together (same pace in game)");
             aPoser = dispo(barre);
             List<double[]> zones = zones(ecran, barre);
             Base base = losange(ecran, zones);
             if (base == null) {
-                log("  base adverse introuvable : je pose autour du centre de l'écran");
+                log("  enemy base not found: deploying around the screen centre");
                 double cu = 0.42 * h + R_ISO * 0.5 * w, cv = 0.42 * h - R_ISO * 0.5 * w;
                 base = new Base();
                 base.U0 = cu - 150;
@@ -831,7 +843,7 @@ final class Nuit {
                 List<int[]> anneau = anneau(base, marge, zones, w, h, true);
                 if (anneau.isEmpty()) anneau = anneau(base, marge, zones, w, h, false);
                 if (anneau.isEmpty()) {
-                    log("  aucun point de pose visible autour de la base");
+                    log("  no visible deploy point around the base");
                     fini = true;
                     break;
                 }
@@ -845,7 +857,7 @@ final class Nuit {
                 if (dessin == null) dessin = points;
                 int n = aPoser.size();
                 if (debut == 0) debut = Tel.maintenant();
-                log("  pose (" + (passe == 0 ? "tout autour de la base" : String.format(java.util.Locale.FRANCE, "%.1f cases plus loin", marge))
+                log("  deploying (" + (passe == 0 ? "all around the base" : String.format(java.util.Locale.US, "%.1f tiles further out", marge))
                         + ") : " + decrire(aPoser));
                 Map<Integer, Double> heures = new LinkedHashMap<>();
                 Map<Integer, int[]> ouPose = new LinkedHashMap<>();
@@ -870,14 +882,14 @@ final class Nuit {
                     }
                 }
                 if (restant.isEmpty()) {
-                    log("  vérifié : tout est posé");
+                    log("  checked: everything is deployed");
                     fini = true;
                     break;
                 }
                 aPoser = restant;
             }
             if (!fini) {
-                log("  impossible de poser : " + decrire(aPoser));
+                log("  can't place: " + decrire(aPoser));
                 for (CarteNuit c : aPoser) abandonnees.add(c.rang);
             }
             planifier();
@@ -918,7 +930,7 @@ final class Nuit {
                 tel.toucher(c.point(h));
                 derniereCompetence = Tel.maintenant();
                 lancees.add(rang);
-                log("  → compétence du camp " + rang);
+                log("  → ability of camp " + rang);
             }
         }
 
@@ -933,7 +945,7 @@ final class Nuit {
                 if (duree > 0 && debut > 0 && !abandon && Tel.maintenant() - debut >= duree) {
                     abandon = true;
                     competences.clear();
-                    Combat.abandonner(tel, null, "durée atteinte");
+                    Combat.abandonner(tel, null, "time limit reached");
                     return;
                 }
                 Barre barre = (Barre) lire(null)[1];
@@ -957,12 +969,12 @@ final class Nuit {
                 if (hz != null && hz.etat.equals("pose") && "pleine".equals(hz.jauge) && Tel.maintenant() - herosTape > 5) {
                     tel.toucher(hz.point(h));
                     herosTape = Tel.maintenant();
-                    log("  → compétence du héros (jauge pleine)");
+                    log("  → hero ability (gauge full)");
                 }
                 competencesDues(barre, 0.3);
                 if (competences.isEmpty() && !abandon) vitesse.guetter(debut);
             }
-            throw new Bloque("combat de plus de 7 minutes ?");
+            throw new Bloque("battle longer than 7 minutes?");
         }
     }
 
@@ -1026,7 +1038,7 @@ final class Nuit {
             }
             tel.dormir(0.3);
         }
-        throw new Bloque("le combat n'a pas commencé", ecran);
+        throw new Bloque("the battle didn't start", ecran);
     }
 
     /** Après le combat : « Rentrer ». "combat" si la barre revient (2e village). */
@@ -1041,7 +1053,7 @@ final class Nuit {
                 Trouve t = Gabarits.localiser(ecran, nom);
                 if (t != null) {
                     tel.toucher(t.point());
-                    log("  → rentrer");
+                    log("  → go home");
                     return "rentre";
                 }
             }
@@ -1056,24 +1068,24 @@ final class Nuit {
                 int[] p = Cartes.boutonVert(ecran, new double[]{0.25, 0.70, 0.75, 0.98});
                 if (p != null) {
                     tel.toucher(p);
-                    log("  → rentrer (bouton vert du bas)");
+                    log("  → go home (green bottom button)");
                     return "rentre";
                 }
             }
             tel.dormir(0.4);
         }
-        throw new Bloque("pas d'écran de fin après " + Math.round(delai) + " s", ecran);
+        throw new Bloque("no end screen after " + Math.round(delai) + " s", ecran);
     }
 
     static void uneAttaque(Tel tel, int numero, boolean debug, double duree) {
-        log("Attaque n°" + numero + " (base des ouvriers)");
+        log("Attack #" + numero + " (Builder Base)");
         Controle.attaque(numero);
         Object[] r = attendreCombat(tel, 120);
         Ecran ecran = (Ecran) r[0];
         Barre barre = (Barre) r[1];
         List<String> l = new ArrayList<>();
-        for (CarteNuit c : barre.cartes) l.add(c.decrire() + " (" + c.etat + ")");
-        log("  barre : " + String.join(", ", l));
+        for (CarteNuit c : barre.cartes) l.add(c.decrire() + " (" + etatEn(c.etat) + ")");
+        log("  bar: " + String.join(", ", l));
         Combat_ combat = new Combat_(tel, debug, numero, duree);
         String suite = "combat";
         boolean premiere = true;
@@ -1088,6 +1100,6 @@ final class Nuit {
             }
             suite = attendreFin(tel, 90);
         }
-        if (suite.equals("village")) log("  déjà revenu au village");
+        if (suite.equals("village")) log("  already back in the village");
     }
 }

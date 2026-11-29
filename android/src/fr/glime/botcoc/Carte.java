@@ -26,6 +26,6 @@ final class Carte {
     String decrire() {
         if (sort != null) return sort + " x" + (nombre != null ? nombre : "?");
         if (nombre != null && nombre != 0) return "x" + nombre;
-        return heros ? "héros" : "unité";
+        return heros ? "hero" : "unit";
     }
 }

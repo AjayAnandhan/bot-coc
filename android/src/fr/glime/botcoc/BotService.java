@@ -55,7 +55,7 @@ public final class BotService extends AccessibilityService {
     private final Runnable arretVolume = () -> {
         volumeLong = true;
         if (Controle.enMarche()) {
-            Journal.log("Volume bas tenu : arrêt.");
+            Journal.log("Volume-down held: stopping.");
             Controle.arreter();
             vibrer();
         }
@@ -312,7 +312,7 @@ public final class BotService extends AccessibilityService {
     /** Plus de jeu ni de bot depuis 2 min : le service se coupe lui-même (rien ne reste allumé ;
      *  il sera rallumé au prochain lancement). */
     void couper() {
-        Journal.log("Service d'accessibilité coupé (2 min sans le jeu ni le bot).");
+        Journal.log("Accessibility service turned off (2 min without the game or the bot).");
         disableSelf();
     }
 

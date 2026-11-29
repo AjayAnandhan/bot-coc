@@ -42,7 +42,7 @@ final class Journal {
     }
 
     static String heure() {
-        return new SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(new Date());
+        return new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());
     }
 
     static void log(String message) {

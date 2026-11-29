@@ -127,7 +127,7 @@ final class Combat {
         tel.pincer(false);
         attendreArret(tel, 0.5);
         if (!aBouge(apres, vignette(tel))) {
-            log("  le pincement ne fait rien bouger à l'écran");
+            log("  the pinch doesn't move anything on screen");
             return false;
         }
         tel.dezoomVerifie = true;
@@ -365,7 +365,7 @@ final class Combat {
         String decrireManque(Map<Carte, Integer> manque) {
             List<String> parts = new ArrayList<>();
             for (Carte c : cartes) {
-                if (manque.containsKey(c)) parts.add("carte " + (cartes.indexOf(c) + 1) + " (" + c.decrire() + ") : " + manque.get(c));
+                if (manque.containsKey(c)) parts.add("card " + (cartes.indexOf(c) + 1) + " (" + c.decrire() + ") : " + manque.get(c));
             }
             return String.join(", ", parts);
         }
@@ -381,10 +381,10 @@ final class Combat {
             if (cles.isEmpty() || sonde == null) return;
             List<String> noms = new ArrayList<>();
             for (String k : cles) noms.add(Plan.nomBord(k));
-            log("  je cherche le bord de la carte (" + String.join(", ", noms) + ") : une troupe à la fois");
+            log("  looking for the map edge (" + String.join(", ", noms) + "): one troop at a time");
             Integer n = compter(sonde);
             if (n == null) {
-                log("  compteur illisible : je garde les bords estimés");
+                log("  counter unreadable: keeping the estimated edges");
                 return;
             }
             tel.toucher(sonde.point());
@@ -399,7 +399,7 @@ final class Combat {
                         if (apres != null && apres < n) {
                             plan.fixerBord(cle, cas);
                             sonde.points.add(new int[]{(int) p[0], (int) p[1]});
-                            log("  bord " + Plan.nomBord(cle) + " trouvé");
+                            log("  edge " + Plan.nomBord(cle) + " found");
                             n = apres;
                             trouve = true;
                             break;
@@ -408,11 +408,11 @@ final class Combat {
                     }
                     if (trouve) break;
                 }
-                if (!trouve) log("  bord " + Plan.nomBord(cle) + " pas trouvé : je le déduis du bord opposé (la carte fait 44 cases)");
+                if (!trouve) log("  edge " + Plan.nomBord(cle) + " not found: deducing it from the opposite edge (the map is 44 tiles wide)");
             }
             if (vue.equals("bas") && plan.completerBords()) {
                 plan.sauver();
-                log("  bords de la carte enregistrés (templates/carte.json)");
+                log("  map edges saved (templates/carte.json)");
             }
         }
 
@@ -429,7 +429,7 @@ final class Combat {
         /** Pose dans la vue courante : troupes, puis héros/engin (les sorts viennent après). */
         List<int[]> poserVue(String vue, Ecran ecran) {
             List<int[]> chemin = plan.chemin(vue, zones, 0.5);
-            if (chemin.isEmpty()) throw new Bloque("aucun point de pose dans la vue " + vue, ecran);
+            if (chemin.isEmpty()) throw new Bloque("no deploy point in the " + (vue.equals("haut") ? "top" : "bottom") + " view", ecran);
             List<int[]> touches = new ArrayList<>();
             for (int q = 0; q < troupes.size(); q++) {
                 Carte c = troupes.get(q);
@@ -447,7 +447,7 @@ final class Combat {
             for (int q = 0; q < lesquels.size(); q++) {
                 touches.addAll(touches(lesquels.get(q), repartir(chemin, 1, (q + 0.5) / Math.max(1, lesquels.size()) - 0.5)));
             }
-            log("  vue " + vue + " : " + touches.size() + " touches");
+            log("  " + (vue.equals("haut") ? "top" : "bottom") + " view: " + touches.size() + " taps");
             rafale(tel, touches, boite);
             List<int[]> posees = new ArrayList<>();
             for (int[] p : touches) {
@@ -466,14 +466,14 @@ final class Combat {
                 derniereBarre = captureBarre();
                 Map<Carte, Integer> manque = manque(derniereBarre);
                 if (manque.isEmpty()) {
-                    log("  vérifié : tout est posé");
+                    log("  checked: everything is deployed");
                     return;
                 }
                 if (passe == 3) {
-                    log("  impossible de tout poser : il reste " + decrireManque(manque));
+                    log("  can't place everything, still missing " + decrireManque(manque));
                     return;
                 }
-                log("  il reste " + decrireManque(manque) + " : je repose");
+                log("  still missing " + decrireManque(manque) + ": placing again");
                 if (passe == 0 && reposesSauvees < 3) {
                     for (Carte c : manque.keySet()) {
                         if (c.nombre == null) {
@@ -518,7 +518,7 @@ final class Combat {
                 mesure = mesurerDecalage(haut, bas, plan, zones);
             }
             if (mesure == null) {
-                log(String.format(Locale.FRANCE, "  vue bas non mesurée : je garde le décalage %+.0f, %+.0f px", plan.decalage[0], plan.decalage[1]));
+                log(String.format(Locale.US, "  bottom view not measured: keeping offset %+.0f, %+.0f px", plan.decalage[0], plan.decalage[1]));
             } else {
                 plan.noterDecalage(mesure);
             }
@@ -527,13 +527,13 @@ final class Combat {
 
         void lancer() {
             int w = plan.w, h = plan.h;
-            if (!dezoomer(tel)) log("  je ne peux pas dézoomer moi-même : dézoome à fond à la main une fois (le jeu garde le zoom)");
+            if (!dezoomer(tel)) log("  I can't zoom out by myself: zoom all the way out by hand once (the game keeps the zoom)");
             allerVue(tel, "haut", w, h);
             Ecran ecranHaut = tel.capture();
             sonder("haut");
             List<String> armee = new ArrayList<>();
             for (Carte c : cartes) armee.add(c.decrire());
-            log("  armée : " + String.join(", ", armee));
+            log("  army: " + String.join(", ", armee));
             List<int[]> chemin = poserVue("haut", ecranHaut);
             if (debug) sauver(annoter(ecranHaut, cartes, zones, chemin, null), "combat_" + numero + "_haut");
 
@@ -550,7 +550,7 @@ final class Combat {
             for (Carte c : uniques) if (c.heros) heros.add(c.point());
             if (!heros.isEmpty()) {
                 tel.toucher(heros.toArray(new int[0][]));
-                log("  → compétences des " + heros.size() + " héros");
+                log("  → abilities of the " + heros.size() + " heroes");
             }
             lancerSorts();
         }
@@ -625,8 +625,8 @@ final class Combat {
                     places.computeIfAbsent(c.sort, x -> new ArrayList<>()).addAll(pts);
                 }
                 rafale(tel, touches, boite);
-                log(vus > 0 ? "  vue " + vue + " : sorts sur " + vus + " groupe(s) de troupes"
-                        : "  vue " + vue + " : pas de troupes visibles, sorts entre les poses et le centre");
+                log(vus > 0 ? "  " + (vue.equals("haut") ? "top" : "bottom") + " view: spells on " + vus + " troop group(s)"
+                        : "  " + (vue.equals("haut") ? "top" : "bottom") + " view: no visible troops, spells between the drop points and the centre");
                 if (vue.equals("bas")) {
                     lances.clear();
                     for (List<int[]> l : places.values()) lances.addAll(l);
@@ -663,7 +663,7 @@ final class Combat {
                 int[] b = Cartes.boutonVert(ecran);
                 if (b != null && Math.abs(a[0] - b[0]) <= 12 && Math.abs(a[1] - b[1]) <= 12) {
                     tel.toucher(b);
-                    log("  → confirmer (" + raison + ")");
+                    log("  → confirm (" + raison + ")");
                     return true;
                 }
             }
@@ -671,11 +671,11 @@ final class Combat {
         int[] b = Cartes.boutonRouge(ecran);
         if (b == null) b = boite;
         if (b == null) {
-            log("  " + raison + ", mais je ne vois pas le bouton Capituler / Terminer la bataille");
+            log("  " + raison + ", but I can't see the Surrender / End Battle button");
             return false;
         }
         int[] deja = Cartes.boutonVert(ecran);
-        log("  → " + raison + " : capituler / terminer la bataille");
+        log("  → " + raison + ": surrender / end battle");
         tel.toucher(new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2});
         boolean rapide = tel.video();
         double fin = Tel.maintenant() + (rapide ? 2.5 : 4.0);
@@ -688,14 +688,14 @@ final class Combat {
             if (p != null && deja != null && Math.abs(p[0] - deja[0]) <= 12 && Math.abs(p[1] - deja[1]) <= 12) p = null;
             if (p != null && avant != null && Math.abs(p[0] - avant[0]) <= 12 && Math.abs(p[1] - avant[1]) <= 12) {
                 tel.toucher(p);
-                log("  → confirmer");
+                log("  → confirm");
                 return true;
             }
             avant = p;
             tel.dormir(rapide ? 0.1 : 0.4);
         }
         String chemin = ecran != null ? sauver(ecran.img(), "sans_confirmation") : null;
-        log("  pas de fenêtre de confirmation (fin directe ?)" + (chemin != null ? " (capture : " + chemin + ")" : ""));
+        log("  no confirmation window (direct end?)" + (chemin != null ? " (screenshot: " + chemin + ")" : ""));
         return true;
     }
 
@@ -728,19 +728,19 @@ final class Combat {
             Object[] lu = lireVitesse(ecran);
             String e = lu == null ? null : (String) lu[0];
             if ("4x".equals(e) && touches > 0 && !"4x".equals(etat))
-                log("  vitesse ×4 vérifiée" + (touches == 2 ? " (2e touche)" : ""));
+                log("  speed ×4 confirmed" + (touches == 2 ? " (2nd tap)" : ""));
             if ("1x".equals(e) && touches < 2) {
-                log(touches > 0 ? "  le bouton de vitesse est resté sur 1x : je le retouche une fois" : "  → vitesse ×4");
+                log(touches > 0 ? "  the speed button stayed on 1x: tapping it once more" : "  → speed ×4");
                 tel.toucher(((Trouve) lu[1]).point());
                 touches++;
                 prochain = Tel.maintenant() + 2.5;
             } else {
                 if (!signale && "1x".equals(e)) {
                     signale = true;
-                    log("  vitesse : toujours 1x après 2 touches, je n'insiste plus");
+                    log("  speed: still 1x after 2 taps, giving up");
                 } else if (!signale && e == null && touches == 0 && t - debut >= Config.VITESSE_MANQUE) {
                     signale = true;
-                    log("  bouton de vitesse introuvable à 1 min de la fin : " + sauver(ecran.img(), "vitesse_absente"));
+                    log("  speed button not found 1 min before the end: " + sauver(ecran.img(), "vitesse_absente"));
                 }
                 prochain = Tel.maintenant() + ("4x".equals(e) ? 15.0 : Config.VITESSE_PERIODE);
             }
@@ -764,7 +764,7 @@ final class Combat {
             }
             tel.dormir(0.1);
         }
-        throw new Bloque("le village suivant n'est pas arrivé en 45 s");
+        throw new Bloque("the next village didn't show up within 45 s");
     }
 
     /** {écran, butin, bouton Suivant} une fois l'écran du village posé (même lecture deux fois). */
@@ -796,20 +796,20 @@ final class Combat {
                 bouton = Gabarits.localiser(ecran, "suivant");
             }
             if (butin == null) {
-                log("  butin illisible : j'attaque ce village");
+                log("  loot unreadable: attacking this village");
                 return new Object[]{ecran, bouton};
             }
-            log("  butin : " + butin);
+            log("  loot: " + butin);
             if (butin.suffisant()) return new Object[]{ecran, bouton};
             if (sautes == Config.SUIVANTS_MAX) {
-                log("  " + Config.SUIVANTS_MAX + " villages passés d'affilée : j'attaque celui-ci");
+                log("  " + Config.SUIVANTS_MAX + " villages skipped in a row: attacking this one");
                 return new Object[]{ecran, bouton};
             }
             if (bouton == null) {
-                log("  bouton Suivant introuvable : j'attaque ce village");
+                log("  Next button not found: attacking this village");
                 return new Object[]{ecran, bouton};
             }
-            log("  → suivant (pas assez de butin)");
+            log("  → next (not enough loot)");
             Controle.suivant();
             tel.toucher(bouton.point());
             ecran = attendreVillageSuivant(tel, bouton);
@@ -837,7 +837,7 @@ final class Combat {
                 if (abandon && abandons < 3 && maintenant - abandonA > 8) {
                     abandons++;
                     abandonA = maintenant;
-                    abandonner(tel, boite, "toujours en combat 8 s après la capitulation", true);
+                    abandonner(tel, boite, "still in battle 8 s after surrendering", true);
                     continue;
                 }
                 if (debut > 0 && !abandon) {
@@ -847,8 +847,8 @@ final class Combat {
                         change = maintenant;
                     }
                     boolean presque = degats != null && degats >= Config.SEUIL_ETOILE && Chiffres.etoiles(ecran) == 0;
-                    if (presque && !prolonge) log("  " + degats + " % sans étoile : je laisse plus de temps pour le bonus de victoire");
-                    else if (prolonge && !presque) log("  étoile obtenue (" + degats + " %)");
+                    if (presque && !prolonge) log("  " + degats + " % with no star yet: allowing more time for the victory bonus");
+                    else if (prolonge && !presque) log("  star obtained (" + degats + " %)");
                     prolonge = presque;
                     double limiteFige = Config.capitulerSiFige * (presque ? 2 : 1);
                     double limite = Config.duree > 0 ? Config.duree + (presque ? Config.BONUS_ETOILE : 0) : 0;
@@ -858,8 +858,8 @@ final class Combat {
                         abandon = true;
                         abandons = 1;
                         abandonA = maintenant;
-                        abandonner(tel, boite, fige ? "dégâts figés à " + degats + " % depuis " + Math.round(maintenant - change) + " s"
-                                : degats != null ? "durée atteinte (" + degats + " %)" : "durée atteinte");
+                        abandonner(tel, boite, fige ? "damage frozen at " + degats + " % for " + Math.round(maintenant - change) + " s"
+                                : degats != null ? "time limit reached (" + degats + " %)" : "time limit reached");
                         continue;
                     }
                 }
@@ -898,11 +898,11 @@ final class Combat {
             }
             tel.dormir(0.2);
         }
-        throw new Bloque("pas d'écran de fin après " + Math.round(delai) + " s", ecran);
+        throw new Bloque("no end screen after " + Math.round(delai) + " s", ecran);
     }
 
     static void uneAttaque(Tel tel, int numero, boolean debug) {
-        log("Attaque n°" + numero);
+        log("Attack #" + numero);
         Controle.attaque(numero);
 
         Object[] r = Gabarits.attendre(tel, new String[]{"terminer_bataille"}, 120,
@@ -936,28 +936,28 @@ final class Combat {
         }
         boolean troupe = false;
         for (Carte c : cartes) if (Cartes.aNombre(c) && c.sort == null) troupe = true;
-        if (!troupe) log("  aucune carte de troupes lisible dans la barre");
+        if (!troupe) log("  no readable troop card in the bar");
         Cartes.apprendre(ecran, cartes);
         int connues = 0;
         for (Carte c : cartes) if (c.connue != null) connues++;
-        log("  barre : " + cartes.size() + " cartes, dont " + connues + " reconnues par leur dessin");
+        log("  bar: " + cartes.size() + " cards, of which " + connues + " recognised by their picture");
         List<double[]> zones = Cartes.zonesInterdites(ecran, cartes, boite, suivant != null ? suivant.boite : null);
-        if (debug || cartes.isEmpty()) log("  analyse : " + sauver(annoter(ecran, cartes, zones, new ArrayList<>(), null), "combat_" + numero));
+        if (debug || cartes.isEmpty()) log("  analysis: " + sauver(annoter(ecran, cartes, zones, new ArrayList<>(), null), "combat_" + numero));
         if (cartes.isEmpty()) {
             tel.toucher(rouge.point());
-            throw new Fin("Aucune carte détectée dans la barre : armée vide ? J'arrête.");
+            throw new Fin("No card detected in the bar: empty army? Stopping.");
         }
 
         Plan plan = new Plan(ecran.w, ecran.h);
         double debut = Tel.maintenant();
-        if (!deployer(tel, cartes, zones, boite, plan, debug, numero)) log("  combat terminé avant la fin du déploiement");
+        if (!deployer(tel, cartes, zones, boite, plan, debug, numero)) log("  battle ended before deployment finished");
 
         Trouve bouton = attendreFin(tel, boite, 300, Config.duree, debut);
         if (bouton != null) {
             tel.toucher(bouton.point());
-            log("  → rentrer");
+            log("  → go home");
         } else {
-            log("  déjà revenu au village");
+            log("  already back in the village");
         }
     }
 
@@ -1004,7 +1004,7 @@ final class Combat {
             if (Nuit.lireBarre(ecran).valide()) return null;
         }
         String chemin = sauver(ecran.img(), "inconnu");
-        return chemin != null ? chemin : "non enregistrée";
+        return chemin != null ? chemin : "not saved";
     }
 
     /** Village principal (false) ou base des ouvriers (true), d'après les boutons à l'écran ;
@@ -1054,15 +1054,15 @@ final class Combat {
             if (!Gabarits.existe(n)) manquants.add("templates/" + n + ".png");
         }
         if (!nuit && Chiffres.modeles().isEmpty()) manquants.add("templates/glyphes/");
-        if (!manquants.isEmpty()) throw new Fin("Il manque : " + String.join(", ", manquants));
-        String capitule = duree > 0 ? ", capitule au bout de " + Math.round(duree) + " s" : "";
-        log(nuit ? "Base des ouvriers" + capitule : "Village principal : " + Chiffres.regleButin() + capitule);
+        if (!manquants.isEmpty()) throw new Fin("Missing: " + String.join(", ", manquants));
+        String capitule = duree > 0 ? ", surrenders after " + Math.round(duree) + " s" : "";
+        log(nuit ? "Builder Base" + capitule : "Main village: " + Chiffres.regleButin() + capitule);
         String version = tel.versionJeu(), verifiee = Reparation.versionVerifiee();
         Reparation.apres = 10.0;
         Reparation.reappris.clear();
         if (version != null && !verifiee.isEmpty() && !version.equals(verifiee)) {
-            log("Clash of Clans a été mis à jour (" + verifiee + " → " + version + ") : si un bouton a changé "
-                    + "d'allure, je le réapprends tout seul.");
+            log("Clash of Clans was updated (" + verifiee + " → " + version + "): if a button changed "
+                    + "its look, I relearn it on my own.");
             Reparation.apres = 5.0;
         }
         int faites = 0, echecs = 0;
@@ -1083,9 +1083,9 @@ final class Combat {
                 echecs++;
                 Controle.bloque();
                 String chemin = e.ecran != null ? sauver(e.ecran.img(), "bloque") : null;
-                log("Bloqué : " + e.getMessage() + (chemin != null ? " (capture : " + chemin + ")" : ""));
+                log("Blocked: " + e.getMessage() + (chemin != null ? " (screenshot: " + chemin + ")" : ""));
                 if (echecs >= 5) {
-                    log("5 blocages d'affilée, j'arrête.");
+                    log("5 blocks in a row, stopping.");
                     break;
                 }
                 String inconnu = ecranInconnu(tel);
@@ -1094,34 +1094,34 @@ final class Combat {
                     // au village il ouvre « Quitter ? », que le deuxième Retour referme
                     retourEssaye = true;
                     for (int i = 0; i < 2 && inconnu != null; i++) {
-                        log("  écran inconnu : j'essaie la touche Retour");
+                        log("  unknown screen: trying the Back key");
                         tel.retour();
                         tel.dormir(2);
                         inconnu = ecranInconnu(tel);
                     }
                 }
                 if (inconnu != null) {
-                    throw new Fin("Écran inconnu : aucun bouton du bot à l'écran (capture : " + inconnu + "), et ni la "
-                            + "touche Retour ni le réapprentissage des boutons n'ont suffi. Si le jeu vient d'être mis à "
-                            + "jour, un bouton a peut-être trop changé. J'arrête sans relancer le jeu.");
+                    throw new Fin("Unknown screen: none of the bot's buttons are on screen (screenshot: " + inconnu + "), and neither the "
+                            + "Back key nor relearning the buttons was enough. If the game was just "
+                            + "updated, a button may have changed too much. Stopping without restarting the game.");
                 }
                 if (echecs >= 2) {
-                    log("  2 blocages de suite : je remets le jeu au premier plan");
-                    if (!tel.relancerJeu()) log("  le jeu ne s'affiche pas (écran verrouillé ?)");
+                    log("  2 blocks in a row: bringing the game back to the foreground");
+                    if (!tel.relancerJeu()) log("  the game won't show up (screen locked?)");
                     continue;
                 }
                 recuperer(tel, nuit);
             }
         }
-        if (Config.debug && CaptureService.instance != null) log("  partage d'écran : " + CaptureService.instance.bilan());
-        log("Fin : " + faites + " attaque(s) terminée(s)."
-                + (Reparation.reappris.isEmpty() ? "" : " Boutons réappris tout seul : " + String.join(", ", Reparation.reappris) + "."));
+        if (Config.debug && CaptureService.instance != null) log("  screen sharing: " + CaptureService.instance.bilan());
+        log("Done: " + faites + " attack(s) finished."
+                + (Reparation.reappris.isEmpty() ? "" : " Buttons relearned automatically: " + String.join(", ", Reparation.reappris) + "."));
     }
 
     // ── images de débogage ──
 
     static String sauver(Img img, String nom) {
-        String heure = new SimpleDateFormat("HHmmss", Locale.FRANCE).format(new Date());
+        String heure = new SimpleDateFormat("HHmmss", Locale.US).format(new Date());
         File f = new File(Config.debugDossier(), nom + "_" + heure + ".png");
         return img.ecrire(f) ? f.getPath() : null;
     }

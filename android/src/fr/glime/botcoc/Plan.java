@@ -19,10 +19,10 @@ final class Plan {
 
     static String nomBord(String cle) {
         switch (cle) {
-            case "i0": return "haut-droite";
-            case "j0": return "haut-gauche";
-            case "i1": return "bas-gauche";
-            default: return "bas-droite";
+            case "i0": return "top-right";
+            case "j0": return "top-left";
+            case "i1": return "bottom-left";
+            default: return "bottom-right";
         }
     }
 
@@ -80,7 +80,7 @@ final class Plan {
                     decalagesMesures.add(new double[]{p.getDouble(0), p.getDouble(1)});
                 }
             } catch (Exception e) {
-                Journal.log("  templates/carte.json illisible : je repars des valeurs mesurées");
+                Journal.log("  templates/carte.json unreadable: starting again from the measured values");
             }
         }
         kx = w / ecranRef[0];

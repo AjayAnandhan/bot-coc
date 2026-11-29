@@ -491,7 +491,7 @@ final class Gabarits {
                         connu = true;
                         depuis.putIfAbsent(nom, Tel.maintenant());
                         if (Tel.maintenant() - depuis.get(nom) >= p.getValue()) {
-                            Journal.log("  → " + nom + " (affiché depuis " + Math.round(p.getValue()) + " s)");
+                            Journal.log("  → " + nom + " (displayed for " + Math.round(p.getValue()) + " s)");
                             tel.toucher(t.point());
                             derniereTouche.put(nom, Tel.maintenant());
                             depuis.remove(nom);
@@ -515,7 +515,7 @@ final class Gabarits {
             }
             tel.dormir(pas);
         }
-        throw new Bloque("« " + String.join(" / ", cibles) + " » n'est pas apparu en " + Math.round(delai) + " s", ecran);
+        throw new Bloque("'" + String.join(" / ", cibles) + "' did not appear within " + Math.round(delai) + " s", ecran);
     }
 
     static Map<String, Double> patients(String nom, double secondes) {

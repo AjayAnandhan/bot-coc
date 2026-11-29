@@ -12,7 +12,7 @@ final class TelAndroid extends Tel {
         w = t[0];
         h = t[1];
         if (!s.jeuAuPremierPlan()) {
-            Journal.log("Clash of Clans n'est pas affiché : je le lance");
+            Journal.log("Clash of Clans isn't showing: launching it");
             s.ouvrirJeu();
         }
         attendreJeu();
@@ -20,13 +20,13 @@ final class TelAndroid extends Tel {
 
     private static BotService service() {
         BotService s = BotService.instance;
-        if (s == null) throw new Combat.Fin("Le service d'accessibilité Bot CoC est coupé : rallume-le dans les réglages.");
+        if (s == null) throw new Combat.Fin("The Bot CoC accessibility service is off: turn it back on in settings.");
         return s;
     }
 
     private static CaptureService partage() {
         CaptureService c = CaptureService.instance;
-        if (c == null || !CaptureService.actif()) throw new Combat.Fin("Le partage d'écran est arrêté.");
+        if (c == null || !CaptureService.actif()) throw new Combat.Fin("Screen sharing is stopped.");
         return c;
     }
 
@@ -38,12 +38,12 @@ final class TelAndroid extends Tel {
         Controle.Etat avant = Controle.etat;
         Controle.etat(Controle.Etat.PAUSE);
         boolean cache = !s.jeuAuPremierPlan();
-        if (cache) Journal.log("  jeu caché : pause");
+        if (cache) Journal.log("  game hidden: pausing");
         while (!s.jeuAuPremierPlan() || Overlay.panneauVisible) {
             super.dormir(0.3);
             s = service();
         }
-        if (cache) Journal.log("  jeu revenu : je reprends");
+        if (cache) Journal.log("  game back: resuming");
         Controle.etat(avant == Controle.Etat.PAUSE ? Controle.Etat.MARCHE : avant);
         if (cache) super.dormir(0.8);
     }
@@ -54,7 +54,7 @@ final class TelAndroid extends Tel {
         attendreJeu();
         Img petite = partage().image(250);
         if (petite == null) petite = partage().image(1500);
-        if (petite == null) throw new Bloque("aucune image du partage d'écran (écran éteint ?)");
+        if (petite == null) throw new Bloque("no image from screen sharing (screen off?)");
         if (Controle.etat == Controle.Etat.BLOQUE) Controle.etat(Controle.Etat.MARCHE);
         return new Ecran(petite, w, h);
     }

@@ -13,7 +13,7 @@ final class Demarrage {
     static void lancer(Context c, Bundle essai, Runnable fini) {
         Context app = c.getApplicationContext();
         if (!Acces.assurer(app)) {
-            Journal.log("Le service d'accessibilité Bot CoC est coupé et l'appli n'a pas le droit de le rallumer.");
+            Journal.log("The Bot CoC accessibility service is off and the app isn't allowed to turn it back on.");
             if (fini != null) fini.run();
             return;
         }
@@ -22,7 +22,7 @@ final class Demarrage {
                 for (int k = 0; k < 60 && BotService.instance == null; k++) Thread.sleep(100);
                 BotService s = BotService.instance;
                 if (s == null) {
-                    Journal.log("Le service d'accessibilité ne démarre pas.");
+                    Journal.log("The accessibility service won't start.");
                     return;
                 }
                 if (CaptureService.actif()) {

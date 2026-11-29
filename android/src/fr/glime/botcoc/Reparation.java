@@ -106,15 +106,15 @@ final class Reparation {
                 d.put("boutons", boutons);
             }
             JSONObject v = new JSONObject();
-            v.put("date", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.FRANCE).format(new Date()));
+            v.put("date", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
             v.put("ressemblance", Math.round(c.score * 100) / 100.0);
             v.put("preuve", preuve);
             boutons.put(c.nom, v);
         } catch (JSONException ignored) {
         }
         ecrire(d);
-        Journal.log("  bouton « " + c.nom + " » réappris tout seul : il ne ressemblait plus qu'à "
-                + Math.round(c.score * 100) + " % à son image (" + preuve + ")");
+        Journal.log("  button '" + c.nom + "' relearned automatically: it only looked "
+                + Math.round(c.score * 100) + " % like its image (" + preuve + ")");
     }
 
     /** Cherche parmi `noms` un bouton qui a changé d'allure sans changer de place et refait son
@@ -151,7 +151,7 @@ final class Reparation {
             if (temoin != null && presents.contains(temoin)) {
                 tel.dormir(0.5);
                 if (fige(ecran, tel.capture(), a.boite)) {
-                    apprendre(a, ecran, "« " + temoin + " » est bien à l'écran");
+                    apprendre(a, ecran, "'" + temoin + "' is on screen");
                     return nom;
                 }
             } else if (toucher && SUITES.containsKey(nom) && presents.isEmpty()) {
@@ -162,8 +162,8 @@ final class Reparation {
         tel.dormir(0.5);
         if (!fige(ecran, tel.capture(), c.boite)) return null;     // une animation, pas un bouton
         essais.merge(c.nom, 1, Integer::sum);
-        Journal.log("  rien de connu à l'écran, mais ce qui est à la place de « " + c.nom + " » lui ressemble à "
-                + Math.round(c.score * 100) + " % : je le touche pour voir");
+        Journal.log("  nothing known on screen, but what sits in the spot of '" + c.nom + "' looks "
+                + Math.round(c.score * 100) + " % like it: tapping it to see");
         tel.toucher(c.point());
         double debut = Tel.maintenant();
         while (Tel.maintenant() - debut < 25) {
@@ -179,13 +179,13 @@ final class Reparation {
             for (String n : SUITES.get(c.nom)) {
                 boolean la = n.equals("barre") ? Nuit.lireBarre(e).valide() : Gabarits.localiser(e, n) != null;
                 if (la) {
-                    apprendre(c, ecran, "le toucher a bien ouvert « " + n + " »");
+                    apprendre(c, ecran, "tapping it did open '" + n + "'");
                     return c.nom;
                 }
             }
             if (Tel.maintenant() - debut > 6 && fige(ecran, e, c.boite)) break;   // le toucher n'a rien fait
         }
-        Journal.log("  l'écran attendu n'est pas venu : je garde l'ancienne image de « " + c.nom + " »");
+        Journal.log("  the expected screen didn't appear: keeping the old image of '" + c.nom + "'");
         return null;
     }
 }
