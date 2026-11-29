@@ -270,7 +270,11 @@ final class Gabarits {
                 new int[]{(int) (x * k), (int) (y * k), (int) (tw * k), (int) (th * k)}, score);
     }
 
-    static double seuil(String nom) { return nom.startsWith("popups/") ? Config.SEUIL_POPUP : Config.SEUIL; }
+    static double seuil(String nom) {
+        // Lower threshold specifically for the English Find a Match button.
+        if ("trouver_partie".equals(nom)) return 0.65;
+        return nom.startsWith("popups/") ? Config.SEUIL_POPUP : Config.SEUIL;
+    }
 
     /** Meilleure correspondance d'un template (null si pas de fichier), même sous le seuil.
      *  D'abord là où le bouton était la dernière fois, puis tout l'écran, à plusieurs tailles
