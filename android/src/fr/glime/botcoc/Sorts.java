@@ -65,6 +65,28 @@ final class Sorts {
         }
     }
 
+    /** Seconds during which the same spell is not dropped again on the same troop group. */
+    static double duree(String canon) {
+        switch (canon) {
+            case "rage": case "haste": return 14.0;
+            case "healing": case "invisibility": return 10.0;
+            case "clone": return 18.0;
+            default: return 12.0;
+        }
+    }
+
+    /** Casting priority of the support spells (rage first). */
+    static int priorite(String canon) {
+        switch (canon) {
+            case "rage": return 0;
+            case "healing": return 1;
+            case "haste": return 2;
+            case "invisibility": return 3;
+            case "clone": return 4;
+            default: return 9;
+        }
+    }
+
     /** How many copies of the spell go on one building before moving to the next one. */
     static int parCible(String canon) {
         switch (canon) {
