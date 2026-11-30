@@ -28,7 +28,10 @@ final class Config {
     /** Builder Base: false = never use the troops' (camps') abilities; the machine's ability still fires when its gauge is full. */
     static final boolean NUIT_COMPETENCES_TROUPES = false;
     static final double SORT_RAYON = 3.5;
-    static final double SORT_DENSITE_MIN = 0.02;
+    static final double SORT_DENSITE_MIN = 0.06;     // was 0.02: a group must really be moving
+    static final int SORT_SEUIL_BOUGE = 8;           // grey-level change that counts as "moving"
+    static final double SORTS_PAUSE = 2.5;           // s between two waves of support spells
+    static final double SORTS_MAX = 60.0;            // s after the deployment while support spells are still looked after
     static final int RAFALE = 40;
     static final int EXTRA = 2;
 
