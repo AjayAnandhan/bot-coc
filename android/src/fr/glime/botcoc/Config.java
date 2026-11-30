@@ -23,6 +23,10 @@ final class Config {
 
     static final double[] BARRE = {0.80, 1.0};
     static final double SORTS_APRES = 2.5;
+    /** Home village: seconds after the deployment before the heroes' abilities are used. */
+    static final double HEROS_APRES = 30.0;
+    /** Builder Base: false = never use the troops' (camps') abilities; the machine's ability still fires when its gauge is full. */
+    static final boolean NUIT_COMPETENCES_TROUPES = false;
     static final double SORT_RAYON = 3.5;
     static final double SORT_DENSITE_MIN = 0.02;
     static final int RAFALE = 40;

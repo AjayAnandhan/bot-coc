@@ -549,8 +549,9 @@ final class Combat {
             List<int[]> heros = new ArrayList<>();
             for (Carte c : uniques) if (c.heros) heros.add(c.point());
             if (!heros.isEmpty()) {
-                tel.toucher(heros.toArray(new int[0][]));
-                log("  → abilities of the " + heros.size() + " heroes");
+                herosEnAttente = heros.toArray(new int[0][]);
+                herosA = Tel.maintenant() + Config.HEROS_APRES;
+                log("  hero abilities planned " + (int) Config.HEROS_APRES + " s after the deployment");
             }
             lancerSorts();
         }
@@ -578,9 +579,18 @@ final class Combat {
         /** Sorts une fois toutes les troupes posées, sur les groupes les plus nombreux : la moitié
          *  dans la vue bas, le reste dans la vue haut. */
         @SuppressWarnings("unchecked")
+        /** Camera position after the deployment: the "bottom" view. */
+        String vueCourante = "bas";
+
+        void aller(String vue) {
+            if (vue.equals(vueCourante)) return;
+            allerVue(tel, vue, plan.w, plan.h);
+            vueCourante = vue;
+        }
+
+        /** Each spell at its own time: support spells on the troops, the others on their target building. */
+        @SuppressWarnings("unchecked")
         void lancerSorts() {
-            double attente = finPose + Config.SORTS_APRES - Tel.maintenant();
-            if (!sorts.isEmpty() && attente > 0) tel.dormir(attente);
             boolean illisible = false;
             for (Carte c : sorts) if (c.nombre == null) illisible = true;
             if (illisible) {
@@ -595,6 +605,72 @@ final class Combat {
             List<Carte> actifs = new ArrayList<>();
             for (Carte c : sorts) if (Cartes.aNombre(c)) actifs.add(c);
             if (actifs.isEmpty()) return;
+            java.util.TreeMap<Double, List<Carte>> parDelai = new java.util.TreeMap<>();
+            for (Carte c : actifs) parDelai.computeIfAbsent(Sorts.delai(Sorts.canon(c.sort)), k -> new ArrayList<>()).add(c);
+            for (Map.Entry<Double, List<Carte>> e : parDelai.entrySet()) {
+                double attente = finPose + e.getKey() - Tel.maintenant();
+                if (attente > 0) tel.dormir(attente);
+                List<Carte> surTroupes = new ArrayList<>(), surCibles = new ArrayList<>();
+                for (Carte c : e.getValue()) (Sorts.surTroupes(Sorts.canon(c.sort)) ? surTroupes : surCibles).add(c);
+                if (!surCibles.isEmpty()) lancerSortsCibles(surCibles);
+                if (!surTroupes.isEmpty()) lancerSortsTroupes(surTroupes);
+            }
+        }
+
+        /** Spells that go on a building: find it on the screen (templates/cibles/<spell>/), drop them there. */
+        void lancerSortsCibles(List<Carte> groupe) {
+            Map<Carte, Integer> restant = new java.util.LinkedHashMap<>();
+            for (Carte c : groupe) restant.put(c, c.nombre == null || c.nombre <= 0 ? 1 : c.nombre);
+            Map<Carte, int[]> premier = new HashMap<>();
+            String[] ordre = vueCourante.equals("bas") ? new String[]{"bas", "haut"} : new String[]{"haut", "bas"};
+            for (String vue : ordre) {
+                boolean reste = false;
+                for (int n : restant.values()) if (n > 0) reste = true;
+                if (!reste) break;
+                aller(vue);
+                Ecran ecran = tel.capture();
+                if (!Cartes.enCombat(ecran, boite)) throw new FinDuCombat();
+                List<int[]> touches = new ArrayList<>();
+                for (Map.Entry<Carte, Integer> e : restant.entrySet()) {
+                    Carte c = e.getKey();
+                    int n = e.getValue();
+                    if (n <= 0) continue;
+                    String nom = Sorts.canon(c.sort);
+                    List<int[]> cibles = new ArrayList<>();
+                    for (int[] p : Sorts.cibles(ecran, nom, 4)) if (plan.libre(zones, p[0], p[1])) cibles.add(p);
+                    if (cibles.isEmpty()) continue;
+                    int par = Sorts.parCible(nom);
+                    List<int[]> pts = new ArrayList<>();
+                    for (int[] p : cibles) {
+                        if (premier.get(c) == null) premier.put(c, p);
+                        for (int k = 0; k < par && pts.size() < n; k++) pts.add(new int[]{p[0], p[1]});
+                    }
+                    log("  " + (vue.equals("haut") ? "top" : "bottom") + " view: " + pts.size() + " x " + nom + " on " + cibles.size() + " target(s)");
+                    touches.addAll(touches(c, pts));
+                    e.setValue(n - pts.size());
+                }
+                if (!touches.isEmpty()) rafale(tel, touches, boite);
+            }
+            for (Map.Entry<Carte, Integer> e : restant.entrySet()) {
+                Carte c = e.getKey();
+                int n = e.getValue();
+                if (n <= 0) continue;
+                String nom = Sorts.canon(c.sort);
+                int[] p = premier.get(c);
+                if (p == null) {
+                    log("  " + nom + ": no target found, " + n + " kept (put target pictures in templates/cibles/" + nom + "/)");
+                    continue;
+                }
+                List<int[]> pts = new ArrayList<>();
+                for (int k = 0; k < n; k++) pts.add(new int[]{p[0], p[1]});
+                log("  " + nom + ": " + n + " more on the best target");
+                rafale(tel, touches(c, pts), boite);
+            }
+        }
+
+        /** Support spells (rage, haste, healing...): on the troop groups, half in each view. */
+        @SuppressWarnings("unchecked")
+        void lancerSortsTroupes(List<Carte> actifs) {
             List<int[]> lances = new ArrayList<>();
             for (String vue : new String[]{"bas", "haut"}) {
                 Map<Carte, Integer> parts = new HashMap<>();
@@ -605,7 +681,7 @@ final class Combat {
                     n = Math.max(n, p);
                 }
                 if (n == 0) continue;
-                if (vue.equals("haut")) allerVue(tel, "haut", plan.w, plan.h);
+                aller(vue);
                 double dx = plan.decalage[0] * plan.kx, dy = plan.decalage[1] * plan.ky;
                 List<double[]> evites = new ArrayList<>();
                 if (vue.equals("haut")) for (int[] p : lances) evites.add(new double[]{p[0] - dx, p[1] - dy});
@@ -645,6 +721,12 @@ final class Combat {
         }
         return true;
     }
+
+    // ── hero abilities, used a while after the deployment ──
+
+    /** Hero cards still waiting for their ability tap, and when to tap them. */
+    static int[][] herosEnAttente = null;
+    static double herosA = 0;
 
     // ── fin anticipée ──
 
@@ -834,6 +916,11 @@ final class Combat {
             ecran = tel.capture();
             double maintenant = Tel.maintenant();
             if (Cartes.enCombat(ecran, boite)) {
+                if (herosEnAttente != null && !abandon && maintenant >= herosA) {
+                    tel.toucher(herosEnAttente);
+                    log("  → abilities of the " + herosEnAttente.length + " heroes (" + (int) Config.HEROS_APRES + " s after the deployment)");
+                    herosEnAttente = null;
+                }
                 if (abandon && abandons < 3 && maintenant - abandonA > 8) {
                     abandons++;
                     abandonA = maintenant;
@@ -950,6 +1037,7 @@ final class Combat {
 
         Plan plan = new Plan(ecran.w, ecran.h);
         double debut = Tel.maintenant();
+        herosEnAttente = null;
         if (!deployer(tel, cartes, zones, boite, plan, debug, numero)) log("  battle ended before deployment finished");
 
         Trouve bouton = attendreFin(tel, boite, 300, Config.duree, debut);

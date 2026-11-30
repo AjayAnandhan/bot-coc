@@ -24,6 +24,8 @@ final class Nuit {
     static final double COMPETENCE_TROUPES_APRES = 5.0;
     static final double COMPETENCE_ECART = 2.0;
     static final double[] MARGES = {1.5, 2.6, 3.7};
+    /** Max drop rounds per stage: a card with several units (4x, 2x...) needs one round per unit. */
+    static final int MAX_PASSES = 12;
     static final double PAS_CARTE = 152.0 / 1080;
     static final double LARGEUR_CARTE = 132.0 / 1080;
     static final double DECALAGE_HEROS = 170.0 / 1080;
@@ -137,6 +139,17 @@ final class Nuit {
         return b > 170 && g > 140 && r < 120;
     }
 
+    /** Green gauge pixels (the machine's ability gauge when it is full). */
+    private static boolean vert(Img z, int i) {
+        int b = z.p[i * 3] & 0xff, g = z.p[i * 3 + 1] & 0xff, r = z.p[i * 3 + 2] & 0xff;
+        return g > 150 && g - r > 50 && g - b > 50;
+    }
+    private static double partVert(Img z) {
+        if (z.vide()) return Double.NaN;
+        int n = 0;
+        for (int i = 0; i < z.w * z.h; i++) if (vert(z, i)) n++;
+        return (double) n / (z.w * z.h);
+    }
     private static double partMagenta(Img z) {
         if (z.vide()) return Double.NaN;
         int n = 0;
@@ -230,23 +243,18 @@ final class Nuit {
     }
 
     static String etatCamp(Bas bas, double x0, double larg) {
+        // Read the thin band under the card header (number tag). It is purple/blue on a card that
+        // hasn't been used, green once the troop is on the field, dark/yellow when it is spent.
+        // The troop picture is NOT used: its colours (yellow hair, orange beard, grey cannon...)
+        // made some cards look "unknown" and the bot never dropped them.
         int h = bas.h;
-        Img zone = bas.z((int) (x0 + 0.03 * larg), (int) (0.87 * h), (int) (x0 + 0.15 * larg), (int) (0.95 * h));
-        Img corps = bas.z((int) (x0 + 0.05 * larg), (int) (0.86 * h), (int) (x0 + 0.95 * larg), (int) (0.97 * h));
-        if (zone.vide() || corps.vide()) return "?";
-        Img hsv = zone.hsv();
+        Img bande = bas.z(x0 + 0.10 * larg, 0.840 * h, x0 + 0.90 * larg, 0.850 * h);
+        if (bande.vide()) return "?";
+        Img hsv = bande.hsv();
         double t = medianeCanal(hsv, 0), s = medianeCanal(hsv, 1), v = medianeCanal(hsv, 2);
-        if (s >= 80 && t >= 92 && t <= 130) return "dispo";
-        if (s >= 80 && t >= 25 && t <= 80) return "posee";
-        if (s < 45 && v >= 120) {
-            Img hc = corps.hsv();
-            int n = 0;
-            for (int i = 0; i < corps.w * corps.h; i++) {
-                if ((hc.p[i * 3 + 1] & 0xff) > 90 && (hc.p[i * 3 + 2] & 0xff) > 90) n++;
-            }
-            return (double) n / (corps.w * corps.h) > 0.03 ? "utilisee" : "grise";
-        }
-        return "?";
+        if (s >= 100 && v >= 200 && t >= 100 && t <= 155) return "dispo";
+        if (s >= 100 && v >= 120 && t >= 35 && t <= 80) return "posee";
+        return "utilisee";
     }
 
     /** État du héros (« pose », « mort », « dispo ») et sa jauge de compétence. */
@@ -280,7 +288,7 @@ final class Nuit {
             int ya = Math.max(0, (int) (yBarre - 0.27 * larg)), yb = (int) (yBarre - 0.06 * larg);
             Img barre3 = bas.z((int) (x0 + 0.60 * larg), ya, (int) (x0 + 0.88 * larg), yb);
             Img toute = bas.z(xa, ya, xb, yb);
-            if (!barre3.vide() && partMagenta(barre3) >= 0.35) {
+            if (!barre3.vide() && (partMagenta(barre3) >= 0.35 || partVert(barre3) >= 0.80)) {
                 jauge = "pleine";
             } else if (!toute.vide()) {
                 for (int i = 0; i < toute.w * toute.h && jauge == null; i++) {
@@ -838,8 +846,8 @@ final class Nuit {
         void poser(Ecran ecran, Base base, List<double[]> zones, List<CarteNuit> aPoser) {
             List<int[]> refuses = new ArrayList<>(), dessin = null;
             boolean fini = false;
-            for (int passe = 0; passe < MARGES.length; passe++) {
-                double marge = MARGES[passe];
+            for (int passe = 0; passe < MAX_PASSES; passe++) {
+                double marge = MARGES[Math.min(passe, MARGES.length - 1)];
                 List<int[]> anneau = anneau(base, marge, zones, w, h, true);
                 if (anneau.isEmpty()) anneau = anneau(base, marge, zones, w, h, false);
                 if (anneau.isEmpty()) {
@@ -899,6 +907,7 @@ final class Nuit {
         /** Compétence de chaque camp posé : 5 s après sa pose, 2 s au moins après la précédente
          *  (temps du jeu : divisés par 4 si le combat tourne en ×4). */
         void planifier() {
+            if (!Config.NUIT_COMPETENCES_TROUPES) return;      // no troop abilities in the Builder Base
             double derniere = 0;
             for (double[] c : competences) derniere = Math.max(derniere, c[0]);
             List<Map.Entry<Integer, Double>> l = new ArrayList<>(poses.entrySet());
@@ -966,7 +975,7 @@ final class Nuit {
                     continue;
                 }
                 CarteNuit hz = barre.heros();
-                if (hz != null && hz.etat.equals("pose") && "pleine".equals(hz.jauge) && Tel.maintenant() - herosTape > 5) {
+                if (hz != null && hz.etat.equals("pose") && "pleine".equals(hz.jauge) && Tel.maintenant() - herosTape > 2) {
                     tel.toucher(hz.point(h));
                     herosTape = Tel.maintenant();
                     log("  → hero ability (gauge full)");
