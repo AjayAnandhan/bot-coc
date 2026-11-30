@@ -465,6 +465,7 @@ final class Gabarits {
                 Trouve t = localiser(ecran, nom);
                 if (t != null) return new Object[]{ecran, t};
             }
+            if (Coffre.ouvrir(tel, ecran)) continue;       // a chest to open comes first
             Map<String, int[]> nouveaux = new HashMap<>();
             List<String> ordre = new ArrayList<>(popups());
             if (enRoute != null) ordre.addAll(Arrays.asList(enRoute));

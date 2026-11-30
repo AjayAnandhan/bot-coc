@@ -235,7 +235,7 @@ final class Combat {
         float[] bouge = new float[w * h];
         for (int i = 0; i < w * h; i++) {
             int a = images[0].p[i] & 0xff, b = images[1].p[i] & 0xff, c = images[2].p[i] & 0xff;
-            if (Math.abs(b - a) > 12 || Math.abs(c - b) > 12) bouge[i] = 1f;
+            if (Math.min(Math.abs(b - a), Math.abs(c - b)) > Config.SORT_SEUIL_BOUGE) bouge[i] = 1f;   // must change in BOTH frame pairs
         }
         Mat masque = Mat.zeros(h, w, CvType.CV_32F), mb = new Mat(h, w, CvType.CV_32F), prod = new Mat(), densite = new Mat();
         List<int[]> foyers = new ArrayList<>();
@@ -271,7 +271,7 @@ final class Combat {
                 Core.MinMaxLocResult r = Core.minMaxLoc(densite);
                 if (r.maxVal < Config.SORT_DENSITE_MIN) break;
                 int x = (int) r.maxLoc.x, y = (int) r.maxLoc.y;
-                foyers.add(new int[]{(int) (x * k), (int) (y * k)});
+                foyers.add(new int[]{(int) (x * k), (int) (y * k), (int) (r.maxVal * 1000)});   // x, y, density x 1000
                 Imgproc.ellipse(densite, new Point(x, y), new Size((int) (1.5 * rx), (int) (1.5 * ry)), 0, 0, 360, new Scalar(0), -1);
             }
         } finally {
@@ -549,8 +549,9 @@ final class Combat {
             List<int[]> heros = new ArrayList<>();
             for (Carte c : uniques) if (c.heros) heros.add(c.point());
             if (!heros.isEmpty()) {
-                tel.toucher(heros.toArray(new int[0][]));
-                log("  → abilities of the " + heros.size() + " heroes");
+                herosEnAttente = heros.toArray(new int[0][]);
+                herosA = Tel.maintenant() + Config.HEROS_APRES;
+                log("  hero abilities planned " + (int) Config.HEROS_APRES + " s after the deployment");
             }
             lancerSorts();
         }
@@ -578,9 +579,20 @@ final class Combat {
         /** Sorts une fois toutes les troupes posées, sur les groupes les plus nombreux : la moitié
          *  dans la vue bas, le reste dans la vue haut. */
         @SuppressWarnings("unchecked")
+        /** Camera position after the deployment: the "bottom" view. */
+        String vueCourante = "bas";
+
+        void aller(String vue) {
+            if (vue.equals(vueCourante)) return;
+            allerVue(tel, vue, plan.w, plan.h);
+            vueCourante = vue;
+        }
+
+        /** Each spell at its own time. Building spells (lightning, earthquake, freeze...) are cast once at
+         *  their delay on their target picture. Support spells (rage, haste, healing...) go out in WAVES
+         *  and ONLY on a troop group seen moving: nothing is thrown at random; with no troops in sight the
+         *  spell is kept and retried at the next wave. */
         void lancerSorts() {
-            double attente = finPose + Config.SORTS_APRES - Tel.maintenant();
-            if (!sorts.isEmpty() && attente > 0) tel.dormir(attente);
             boolean illisible = false;
             for (Carte c : sorts) if (c.nombre == null) illisible = true;
             if (illisible) {
@@ -592,46 +604,145 @@ final class Combat {
                     }
                 }
             }
-            List<Carte> actifs = new ArrayList<>();
-            for (Carte c : sorts) if (Cartes.aNombre(c)) actifs.add(c);
-            if (actifs.isEmpty()) return;
-            List<int[]> lances = new ArrayList<>();
-            for (String vue : new String[]{"bas", "haut"}) {
-                Map<Carte, Integer> parts = new HashMap<>();
-                int n = 0;
-                for (Carte c : actifs) {
-                    int p = vue.equals("bas") ? c.nombre / 2 : c.nombre - c.nombre / 2;
-                    parts.put(c, p);
-                    n = Math.max(n, p);
+            java.util.TreeMap<Double, List<Carte>> cibles = new java.util.TreeMap<>();
+            List<Carte> soutien = new ArrayList<>();
+            for (Carte c : sorts) {
+                if (!Cartes.aNombre(c)) continue;
+                String nom = Sorts.canon(c.sort);
+                if (Sorts.surTroupes(nom)) soutien.add(c);
+                else cibles.computeIfAbsent(Sorts.delai(nom), k -> new ArrayList<>()).add(c);
+            }
+            if (soutien.isEmpty() && cibles.isEmpty()) return;
+            soutien.sort((x, y) -> Integer.compare(Sorts.priorite(Sorts.canon(x.sort)), Sorts.priorite(Sorts.canon(y.sort))));
+            Map<Carte, Integer> reste = new LinkedHashMap<>();
+            for (Carte c : soutien) reste.put(c, c.nombre);
+            List<double[]> actifsSorts = new ArrayList<>();      // x, y (bottom-view frame), end of effect, spell id
+            while (true) {
+                double maintenant = Tel.maintenant();
+                boolean agi = false;
+                java.util.Iterator<Map.Entry<Double, List<Carte>>> it = cibles.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<Double, List<Carte>> e = it.next();
+                    if (finPose + e.getKey() > maintenant) break;
+                    lancerSortsCibles(e.getValue());
+                    it.remove();
+                    agi = true;
                 }
-                if (n == 0) continue;
-                if (vue.equals("haut")) allerVue(tel, "haut", plan.w, plan.h);
-                double dx = plan.decalage[0] * plan.kx, dy = plan.decalage[1] * plan.ky;
-                List<double[]> evites = new ArrayList<>();
-                if (vue.equals("haut")) for (int[] p : lances) evites.add(new double[]{p[0] - dx, p[1] - dy});
-                Object[] r = foyersTroupes(tel, plan, vue, zones, n, evites);
-                Ecran ecran = (Ecran) r[0];
-                List<int[]> foyers = new ArrayList<>((List<int[]>) r[1]);
+                boolean tempsRestant = Tel.maintenant() - finPose < Config.SORTS_MAX;
+                List<Carte> dues = new ArrayList<>();
+                for (Carte c : soutien) {
+                    if (reste.get(c) > 0 && finPose + Sorts.delai(Sorts.canon(c.sort)) <= Tel.maintenant()) dues.add(c);
+                }
+                if (!dues.isEmpty() && tempsRestant) {
+                    vagueTroupes(dues, reste, actifsSorts);
+                    tel.dormir(Config.SORTS_PAUSE);
+                    agi = true;
+                }
+                boolean encore = !cibles.isEmpty();
+                for (Carte c : soutien) if (reste.get(c) > 0 && tempsRestant) encore = true;
+                if (!encore) break;
+                if (!agi) tel.dormir(0.3);
+            }
+            for (Map.Entry<Carte, Integer> e : reste.entrySet()) {
+                if (e.getValue() > 0) log("  " + Sorts.canon(e.getKey().sort) + ": " + e.getValue() + " kept (no troop group in range)");
+            }
+        }
+
+        /** One wave of support spells: at most one spell per card, rage first, on the busiest troop group
+         *  of the current view; the same spell never stacks on itself while its effect lasts. When nothing
+         *  could be cast here, the camera goes to the other view for the next wave. */
+        @SuppressWarnings("unchecked")
+        void vagueTroupes(List<Carte> dues, Map<Carte, Integer> reste, List<double[]> actifsSorts) {
+            String vue = vueCourante;
+            double dx = plan.decalage[0] * plan.kx, dy = plan.decalage[1] * plan.ky;
+            double decX = vue.equals("haut") ? dx : 0, decY = vue.equals("haut") ? dy : 0;
+            Object[] r = foyersTroupes(tel, plan, vue, zones, 6, new ArrayList<>());
+            Ecran ecran = (Ecran) r[0];
+            List<int[]> foyers = (List<int[]>) r[1];
+            if (!Cartes.enCombat(ecran, boite)) throw new FinDuCombat();
+            double maintenant = Tel.maintenant();
+            actifsSorts.removeIf(t -> t[2] <= maintenant);
+            double px = 1.5 * Config.SORT_RAYON * plan.cas[0] * 1.41 * plan.kx;
+            double py = 1.5 * Config.SORT_RAYON * plan.cas[1] * 1.41 * plan.ky;
+            int lances = 0;
+            Map<String, List<int[]>> places = new LinkedHashMap<>();
+            for (Carte c : dues) {
+                if (reste.get(c) <= 0) continue;
+                String nom = Sorts.canon(c.sort);
+                for (int[] f : foyers) {                        // busiest group first
+                    double bx = f[0] + decX, by = f[1] + decY;
+                    boolean deja = false;
+                    for (double[] t : actifsSorts) {
+                        if ((int) t[3] == nom.hashCode() && Math.abs(bx - t[0]) < px && Math.abs(by - t[1]) < py) deja = true;
+                    }
+                    if (deja) continue;                         // the same spell is already working here
+                    int[] pt = new int[]{f[0], f[1]};
+                    rafale(tel, touches(c, new ArrayList<>(Collections.singletonList(pt))), boite);
+                    actifsSorts.add(new double[]{bx, by, Tel.maintenant() + Sorts.duree(nom), nom.hashCode()});
+                    places.computeIfAbsent(c.sort, x -> new ArrayList<>()).add(pt);
+                    reste.put(c, reste.get(c) - 1);
+                    lances++;
+                    log("  " + (vue.equals("haut") ? "top" : "bottom") + " view: " + nom + " on a troop group (" + reste.get(c) + " left)");
+                    break;
+                }
+            }
+            if (debug && !places.isEmpty()) sauver(annoter(ecran, cartes, zones, new ArrayList<>(), places), "combat_" + numero + "_sorts_" + vue);
+            if (lances == 0) aller(vue.equals("bas") ? "haut" : "bas");   // nobody here: look on the other side
+        }
+
+        /** Spells that go on a building: find it on the screen (templates/cibles/<spell>/), drop them there. */
+        void lancerSortsCibles(List<Carte> groupe) {
+            Map<Carte, Integer> restant = new java.util.LinkedHashMap<>();
+            for (Carte c : groupe) restant.put(c, c.nombre == null || c.nombre <= 0 ? 1 : c.nombre);
+            Map<Carte, int[]> premier = new HashMap<>();
+            String[] ordre = vueCourante.equals("bas") ? new String[]{"bas", "haut"} : new String[]{"haut", "bas"};
+            for (String vue : ordre) {
+                boolean reste = false;
+                for (int n : restant.values()) if (n > 0) reste = true;
+                if (!reste) break;
+                aller(vue);
+                Ecran ecran = tel.capture();
                 if (!Cartes.enCombat(ecran, boite)) throw new FinDuCombat();
-                int vus = foyers.size();
-                if (vus < n) foyers.addAll(pointsSecours(vue, n - vus));
-                if (foyers.isEmpty()) continue;
                 List<int[]> touches = new ArrayList<>();
-                Map<String, List<int[]>> places = new LinkedHashMap<>();
-                for (Carte c : actifs) {
+                for (Map.Entry<Carte, Integer> e : restant.entrySet()) {
+                    Carte c = e.getKey();
+                    int n = e.getValue();
+                    if (n <= 0) continue;
+                    String nom = Sorts.canon(c.sort);
+                    List<int[]> cibles = new ArrayList<>();
+                    for (int[] p : Sorts.cibles(ecran, nom, 4)) if (plan.libre(zones, p[0], p[1])) cibles.add(p);
+                    if (cibles.isEmpty()) continue;
+                    int par = Sorts.parCible(nom);
                     List<int[]> pts = new ArrayList<>();
-                    for (int q = 0; q < parts.get(c); q++) pts.add(foyers.get(q % foyers.size()));
+                    for (int[] p : cibles) {
+                        if (premier.get(c) == null) premier.put(c, p);
+                        for (int k = 0; k < par && pts.size() < n; k++) pts.add(new int[]{p[0], p[1]});
+                    }
+                    log("  " + (vue.equals("haut") ? "top" : "bottom") + " view: " + pts.size() + " x " + nom + " on " + cibles.size() + " target(s)");
                     touches.addAll(touches(c, pts));
-                    places.computeIfAbsent(c.sort, x -> new ArrayList<>()).addAll(pts);
+                    e.setValue(n - pts.size());
                 }
-                rafale(tel, touches, boite);
-                log(vus > 0 ? "  " + (vue.equals("haut") ? "top" : "bottom") + " view: spells on " + vus + " troop group(s)"
-                        : "  " + (vue.equals("haut") ? "top" : "bottom") + " view: no visible troops, spells between the drop points and the centre");
-                if (vue.equals("bas")) {
-                    lances.clear();
-                    for (List<int[]> l : places.values()) lances.addAll(l);
+                if (!touches.isEmpty()) rafale(tel, touches, boite);
+            }
+            for (Map.Entry<Carte, Integer> e : restant.entrySet()) {
+                Carte c = e.getKey();
+                int n = e.getValue();
+                if (n <= 0) continue;
+                String nom = Sorts.canon(c.sort);
+                int[] p = premier.get(c);
+                boolean empilable = nom.equals("lightning") || nom.equals("earthquake");
+                if (p != null && !empilable) {
+                    log("  " + nom + ": " + n + " kept (not stacked on one target)");
+                    continue;
                 }
-                if (debug) sauver(annoter(ecran, cartes, zones, new ArrayList<>(), places), "combat_" + numero + "_sorts_" + vue);
+                if (p == null) {
+                    log("  " + nom + ": no target found, " + n + " kept (put target pictures in templates/cibles/" + nom + "/)");
+                    continue;
+                }
+                List<int[]> pts = new ArrayList<>();
+                for (int k = 0; k < n; k++) pts.add(new int[]{p[0], p[1]});
+                log("  " + nom + ": " + n + " more on the best target");
+                rafale(tel, touches(c, pts), boite);
             }
         }
     }
@@ -645,6 +756,12 @@ final class Combat {
         }
         return true;
     }
+
+    // ── hero abilities, used a while after the deployment ──
+
+    /** Hero cards still waiting for their ability tap, and when to tap them. */
+    static int[][] herosEnAttente = null;
+    static double herosA = 0;
 
     // ── fin anticipée ──
 
@@ -834,6 +951,11 @@ final class Combat {
             ecran = tel.capture();
             double maintenant = Tel.maintenant();
             if (Cartes.enCombat(ecran, boite)) {
+                if (herosEnAttente != null && !abandon && maintenant >= herosA) {
+                    tel.toucher(herosEnAttente);
+                    log("  → abilities of the " + herosEnAttente.length + " heroes (" + (int) Config.HEROS_APRES + " s after the deployment)");
+                    herosEnAttente = null;
+                }
                 if (abandon && abandons < 3 && maintenant - abandonA > 8) {
                     abandons++;
                     abandonA = maintenant;
@@ -878,6 +1000,7 @@ final class Combat {
             }
             vu = null;
             if (complet) {
+                if (Coffre.ouvrir(tel, ecran)) continue;
                 if (Gabarits.localiser(ecran, "combat") != null) return null;
                 boolean popup = false;
                 for (String nom : Gabarits.popups()) {
@@ -950,6 +1073,7 @@ final class Combat {
 
         Plan plan = new Plan(ecran.w, ecran.h);
         double debut = Tel.maintenant();
+        herosEnAttente = null;
         if (!deployer(tel, cartes, zones, boite, plan, debug, numero)) log("  battle ended before deployment finished");
 
         Trouve bouton = attendreFin(tel, boite, 300, Config.duree, debut);
@@ -965,6 +1089,7 @@ final class Combat {
     static void recuperer(Tel tel, boolean nuit) {
         try {
             Ecran ecran = tel.capture();
+            if (Coffre.ouvrir(tel, ecran)) return;
             if (nuit && Gabarits.localiser(ecran, "nuit/combat") != null) return;
             List<String> noms = new ArrayList<>();
             if (nuit) noms.add("nuit/rentrer");
@@ -984,7 +1109,7 @@ final class Combat {
     }
 
     static final String[] BOUTONS_CONNUS = {"combat", "trouver_partie", "attaquer", "terminer_bataille", "suivant",
-            "rentrer_village", "recherche_rentrer", "nuit/combat", "nuit/trouver", "nuit/rentrer"};
+            "rentrer_village", "recherche_rentrer", "nuit/combat", "nuit/trouver", "nuit/rentrer", "coffre", "continuer"};
 
     /** Chemin d'une capture si l'écran ne montre aucun bouton connu, deux fois à 3 s d'écart ;
      *  null si un bouton connu est là. */
