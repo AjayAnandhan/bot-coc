@@ -488,6 +488,26 @@ final class Chiffres {
         return new Butin(valeurs[0], valeurs[1], valeurs[2]);
     }
 
+    /** A number written in the game's white outlined digits in this strip (any size), or null. */
+    static Long lireZone(Img roi) {
+        if (roi.vide() || roi.c < 3) return null;
+        double hd = Blancs.hauteurChiffres(roi.p, roi.w, roi.h);
+        if (hd <= 0) return null;
+        List<Masque> masques = glyphes(roi, hd / 0.6);
+        if (masques.isEmpty() || masques.size() > 12) return null;
+        return nombre(lireChiffres(masques), 0.65);
+    }
+
+    /** The number next to (or inside) a picture found on screen, `boite` = {x, y, w, h}; null if it
+     *  cannot be read (the strip is saved in the debug folder when debug is on). */
+    static Long lireAutour(Ecran ecran, int[] boite, String cote) {
+        int[] z = Blancs.zone(boite, cote);
+        Img roi = ecran.zone(z[0], z[1], z[2], z[3]);
+        Long n = lireZone(roi);
+        if (n == null && Config.debug && !roi.vide()) Combat.sauver(roi, "flow_number");
+        return n;
+    }
+
     /** « Dégâts généraux » (0 à 100) en bas à droite pendant un combat, ou null. */
     static Integer lireDegats(Ecran ecran) {
         int w = ecran.w, h = ecran.h;

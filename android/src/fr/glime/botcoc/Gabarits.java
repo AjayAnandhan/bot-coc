@@ -48,6 +48,9 @@ final class Gabarits {
     private static final Map<String, Double> derniereToutes = new HashMap<>();
     private static boolean memoCharge = false;
     private static List<String> popups;
+    /** Buttons whose pictures the user edited in a flow: name used by the routines -> pictures to look for. */
+    private static final Map<String, List<String>> remplacements = new HashMap<>();
+    private static final java.util.Set<String> popupsAjoutes = new java.util.HashSet<>();
 
     static synchronized void oublier() {
         modeles.clear();
@@ -166,14 +169,38 @@ final class Gabarits {
         return ecart < 40 && zone.ecartType() > 0.5 * m.contraste;
     }
 
+    /** The flows say which pictures stand for each button the routines use (see FlowEngine.charger). */
+    static synchronized void definirRemplacements(Map<String, List<String>> m) {
+        remplacements.clear();
+        for (Map.Entry<String, List<String>> e : m.entrySet()) {
+            if (!e.getValue().isEmpty()) remplacements.put(e.getKey(), new ArrayList<>(e.getValue()));
+        }
+        popups = null;
+    }
+
+    private static synchronized List<String> remplacementsDe(String nom) {
+        List<String> l = remplacements.get(nom);
+        return l == null ? null : new ArrayList<>(l);
+    }
+
     static synchronized List<String> popups() {
         if (popups == null) {
             popups = new ArrayList<>();
+            popupsAjoutes.clear();
             File[] fs = new File(Config.templates(), "popups").listFiles();
             if (fs != null) {
                 Arrays.sort(fs);
                 for (File f : fs) {
                     if (f.getName().endsWith(".png")) popups.add("popups/" + f.getName().substring(0, f.getName().length() - 4));
+                }
+            }
+            List<String> plus = remplacements.get("popups");
+            if (plus != null) {
+                for (String n : plus) {
+                    if (!popups.contains(n)) {
+                        popups.add(n);
+                        popupsAjoutes.add(n);
+                    }
                 }
             }
         }
@@ -273,6 +300,9 @@ final class Gabarits {
     static double seuil(String nom) {
         // Lower threshold specifically for the English Find a Match button.
         if ("trouver_partie".equals(nom)) return 0.65;
+        synchronized (Gabarits.class) {
+            if (popupsAjoutes.contains(nom)) return Config.SEUIL_POPUP;
+        }
         return nom.startsWith("popups/") ? Config.SEUIL_POPUP : Config.SEUIL;
     }
 
@@ -388,9 +418,13 @@ final class Gabarits {
     });
 
     private static List<List<double[]>> enParallele(Ecran ecran, Img tpl, List<Double> echelles) {
+        return enParallele(ecran, tpl, echelles, 3);
+    }
+
+    private static List<List<double[]>> enParallele(Ecran ecran, Img tpl, List<Double> echelles, int pics) {
         ecran.gris4();
         List<java.util.concurrent.Future<List<double[]>>> fs = new ArrayList<>();
-        for (double e : echelles) fs.add(FILS.submit(() -> comparerRapide(ecran, tpl, e, 3)));
+        for (double e : echelles) fs.add(FILS.submit(() -> comparerRapide(ecran, tpl, e, pics)));
         List<List<double[]>> r = new ArrayList<>();
         try {
             for (java.util.concurrent.Future<List<double[]>> f : fs) r.add(f.get());
@@ -409,10 +443,67 @@ final class Gabarits {
         return a.score > b.score;
     }
 
-    /** Le bouton s'il est à l'écran, sinon null. */
-    static Trouve localiser(Ecran ecran, String nom) {
+    private static Trouve localiser1(Ecran ecran, String nom) {
         Trouve t = chercher(ecran, nom);
         return t != null && t.valide && t.score >= seuil(nom) ? t : null;
+    }
+
+    /** Le bouton s'il est à l'écran, sinon null. If a flow lists its own pictures for this button,
+     *  those are looked for instead of the app's picture. */
+    static Trouve localiser(Ecran ecran, String nom) {
+        List<String> autres = remplacementsDe(nom);
+        if (autres == null) return localiser1(ecran, nom);
+        for (String n : autres) {
+            Trouve t = localiser1(ecran, n);
+            if (t != null) return t;
+        }
+        return null;
+    }
+
+    /** Every place where this picture is on screen (score at least `seuilScore`), best first.
+     *  `exigerCouleur` false also accepts a picture whose colours differ. Not limited by the
+     *  once-every-3-seconds full-screen search of chercher(). */
+    static List<Trouve> toutes(Ecran ecran, String nom, double seuilScore, boolean exigerCouleur) {
+        Modele m = charger(nom);
+        List<Trouve> sortie = new ArrayList<>();
+        if (m == null) return sortie;
+        chargerMemo();
+        List<Double> echelles = new ArrayList<>();
+        synchronized (Gabarits.class) {
+            Double e0 = echelleConnue.get(nom);
+            if (e0 != null) echelles.add(e0);
+            else for (double e : Config.ECHELLES) echelles.add(e);
+        }
+        List<List<double[]>> resultats = enParallele(ecran, m.gris, echelles, 12);
+        List<double[]> brut = new ArrayList<>();
+        for (List<double[]> l : resultats) {
+            for (double[] r : l) if (r[0] >= seuilScore) brut.add(r);
+        }
+        brut.sort((a, b) -> Double.compare(b[0], a[0]));
+        double meilleureE = -1;
+        for (double[] r : brut) {
+            Trouve t = trouve(nom, r[0], r[1], r[2], r[3], r[4]);
+            if (exigerCouleur) {
+                t.valide = ressemble(ecran, nom, t.boite);
+                if (!t.valide) continue;
+            }
+            boolean doublon = false;
+            for (Trouve d : sortie) {
+                if (Math.abs(d.x - t.x) < t.boite[2] / 2 && Math.abs(d.y - t.y) < t.boite[3] / 2) {
+                    doublon = true;
+                    break;
+                }
+            }
+            if (doublon) continue;
+            if (sortie.isEmpty()) meilleureE = r[5];
+            sortie.add(t);
+        }
+        if (meilleureE > 0 && exigerCouleur) {
+            synchronized (Gabarits.class) {
+                echelleConnue.putIfAbsent(nom, meilleureE);     // the next searches try this size first
+            }
+        }
+        return sortie;
     }
 
     /** Ce qu'il y a à la place habituelle d'un bouton, si ça lui ressemble à moitié sans être

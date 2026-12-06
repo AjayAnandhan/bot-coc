@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "flows": [
+    {
+      "id": "default-home",
+      "name": "Attack – Home Village",
+      "village": "principal",
+      "trigger": "loop",
+      "enabled": true,
+      "builtin": true,
+      "repeat": 0,
+      "steps": [
+        {
+          "id": "h1",
+          "name": "Open Attack!",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Attack! button (village)",
+              "slot": "combat",
+              "images": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "Attack (army screen)",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Attack button",
+              "slot": "attaquer",
+              "images": [
+                "attaquer"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h3",
+          "name": "Find a match",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Find a match button",
+              "slot": "trouver_partie",
+              "images": [
+                "trouver_partie"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h4",
+          "name": "Attack the village",
+          "action": "routine",
+          "routine": "attack_home",
+          "targets": [
+            {
+              "label": "End battle button",
+              "slot": "terminer_bataille",
+              "images": [
+                "terminer_bataille"
+              ]
+            },
+            {
+              "label": "Next village button",
+              "slot": "suivant",
+              "images": [
+                "suivant"
+              ]
+            },
+            {
+              "label": "Return home (while searching)",
+              "slot": "recherche_rentrer",
+              "images": [
+                "recherche_rentrer"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h5",
+          "name": "Return home",
+          "action": "tap",
+          "timeout": 3,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Return home button",
+              "slot": "rentrer_village",
+              "images": [
+                "rentrer_village"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default-night",
+      "name": "Attack – Builder Base",
+      "village": "ouvriers",
+      "trigger": "loop",
+      "enabled": true,
+      "builtin": true,
+      "repeat": 0,
+      "steps": [
+        {
+          "id": "n1",
+          "name": "Open Battle",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Battle button (Builder Base)",
+              "slot": "nuit/combat",
+              "images": [
+                "nuit/combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Find a match",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Find button",
+              "slot": "nuit/trouver",
+              "images": [
+                "nuit/trouver"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Attack the base",
+          "action": "routine",
+          "routine": "attack_night",
+          "targets": []
+        },
+        {
+          "id": "n4",
+          "name": "Return home",
+          "action": "tap",
+          "timeout": 3,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Return home button",
+              "slot": "",
+              "images": [
+                "rentrer_village"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default-unknown",
+      "name": "Unknown screen recovery",
+      "village": "any",
+      "trigger": "unknown",
+      "enabled": true,
+      "builtin": true,
+      "steps": [
+        {
+          "id": "u1",
+          "name": "Tap OK / Close",
+          "action": "tap",
+          "timeout": 2,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "OK / Close buttons",
+              "slot": "popups",
+              "images": [
+                "popups/ok",
+                "popups/bonus_ok"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "u2",
+          "name": "Press Back",
+          "action": "back",
+          "wait": 2,
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "default-walls",
+      "name": "Wall upgrade (add your images, then enable)",
+      "village": "principal",
+      "trigger": "attacks",
+      "every": 3,
+      "enabled": false,
+      "builtin": false,
+      "steps": [
+        {
+          "id": "w1",
+          "name": "Open the upgrade list",
+          "action": "tap",
+          "timeout": 5,
+          "wait": 1.5,
+          "onFail": "end",
+          "targets": [
+            {
+              "label": "Upgrade list button (sidebar)",
+              "slot": "",
+              "images": []
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "name": "Scroll to the Wall card and open it",
+          "action": "scroll",
+          "mode": "text",
+          "max": 20,
+          "dir": "down",
+          "ax": 15,
+          "ay": 55,
+          "dist": 30,
+          "tapIt": true,
+          "timeout": 5,
+          "wait": 1.5,
+          "onFail": "end",
+          "targets": [
+            {
+              "label": "Wall",
+              "slot": "",
+              "images": []
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "name": "Pay with gold or elixir (whichever you can afford)",
+          "action": "check",
+          "thr": 80,
+          "timeout": 6,
+          "wait": 1,
+          "tapIt": true,
+          "yes": "next",
+          "no": "end",
+          "targets": [
+            {
+              "label": "Gold",
+              "slot": "",
+              "images": [],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            },
+            {
+              "label": "Elixir",
+              "slot": "",
+              "images": [],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "reserve": 0
+        },
+        {
+          "id": "w4",
+          "name": "Confirm",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1.5,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Confirm button",
+              "slot": "",
+              "images": []
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "name": "Do it again",
+          "action": "goto",
+          "yes": "w1",
+          "targets": []
+        }
+      ]
+    }
+  ]
+}

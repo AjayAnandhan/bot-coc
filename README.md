@@ -97,3 +97,7 @@ adb shell cmd game set --mode 3 --downscale 0.5 --fps 30 com.supercell.clashofcl
 Then open the "Bot CoC" app, set it up and tap "Lancer": it opens the game, the pill and starts attacking.
 
 Fan-made, not affiliated with or endorsed by Supercell.
+
+## Flows (Android)
+
+Automations and the attack cycle are now editable in the app (**Flows & automations**) and stored in `flows.json`. See [FLOWS.md](FLOWS.md).

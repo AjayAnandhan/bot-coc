@@ -1087,7 +1087,7 @@ final class Nuit {
     }
 
     static void uneAttaque(Tel tel, int numero, boolean debug, double duree) {
-        log("Attack #" + numero + " (Builder Base)");
+        log("Attack #" + numero + (Controle.total > 0 ? " of " + Controle.total : "") + " (Builder Base)");
         Controle.attaque(numero);
         Object[] r = attendreCombat(tel, 120);
         Ecran ecran = (Ecran) r[0];
