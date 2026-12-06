@@ -917,10 +917,7 @@ final class Combat {
                 return new Object[]{ecran, bouton};
             }
             log("  loot: " + butin);
-            if (butin.suffisant()) {
-                log("  → enough loot: attacking this village");
-                return new Object[]{ecran, bouton};
-            }
+            if (butin.suffisant()) return new Object[]{ecran, bouton};
             if (sautes == Config.SUIVANTS_MAX) {
                 log("  " + Config.SUIVANTS_MAX + " villages skipped in a row: attacking this one");
                 return new Object[]{ecran, bouton};
@@ -929,7 +926,7 @@ final class Combat {
                 log("  Next button not found: attacking this village");
                 return new Object[]{ecran, bouton};
             }
-            log("  → not enough loot: tapping Next (village " + (sautes + 1) + " skipped)");
+            log("  → next (not enough loot)");
             Controle.suivant();
             tel.toucher(bouton.point());
             ecran = attendreVillageSuivant(tel, bouton);
@@ -1028,7 +1025,7 @@ final class Combat {
     }
 
     static void uneAttaque(Tel tel, int numero, boolean debug) {
-        log("Attack #" + numero + (Controle.total > 0 ? " of " + Controle.total : ""));
+        log("Attack #" + numero);
         Controle.attaque(numero);
 
         Object[] r = Gabarits.attendre(tel, new String[]{"terminer_bataille"}, 120,
@@ -1195,16 +1192,11 @@ final class Combat {
         }
         int faites = 0, echecs = 0;
         boolean retourEssaye = false;
-        Controle.total = maxAttaques;
-        log("Starting " + (maxAttaques == 0 ? "an endless series of attacks" : maxAttaques + " attack(s)"));
         while (maxAttaques == 0 || faites < maxAttaques) {
             try {
-                long debutAttaque = System.currentTimeMillis();
-                FlowEngine.entreAttaques(tel, nuit, faites, debug, duree);
-                FlowEngine.iteration(tel, nuit, faites + 1, debug, duree);
+                if (nuit) Nuit.uneAttaque(tel, faites + 1, debug, duree);
+                else uneAttaque(tel, faites + 1, debug);
                 faites++;
-                long sec = (System.currentTimeMillis() - debutAttaque) / 1000;
-                log("Finished attack " + faites + (maxAttaques > 0 ? " of " + maxAttaques : "") + " in " + (sec / 60) + " min " + (sec % 60) + " s");
                 Controle.faite(faites);
                 echecs = 0;
                 retourEssaye = false;
@@ -1227,11 +1219,8 @@ final class Combat {
                     // au village il ouvre « Quitter ? », que le deuxième Retour referme
                     retourEssaye = true;
                     for (int i = 0; i < 2 && inconnu != null; i++) {
-                        log("  unknown screen: running the recovery flow");
-                        if (!FlowEngine.inconnu(tel, nuit)) {     // no such flow enabled: the Back key
-                            log("  no recovery flow is enabled: pressing Back");
-                            tel.retour();
-                        }
+                        log("  unknown screen: trying the Back key");
+                        tel.retour();
                         tel.dormir(2);
                         inconnu = ecranInconnu(tel);
                     }

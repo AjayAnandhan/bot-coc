@@ -20,7 +20,6 @@ final class Controle {
     static volatile boolean arret = false;
     static volatile Etat etat = Etat.ARRETE;
     static volatile int attaque = 0, total = 0, faites = 0, suivants = 0, blocages = 0;
-    private static volatile long debutMs = 0;
     static volatile boolean arretDemande = false;
     static volatile String derniereFin = null;
     private static Thread fil;
@@ -92,11 +91,6 @@ final class Controle {
     static synchronized boolean lancer(Context c, android.os.Bundle essai) {
         if (enMarche()) return false;
         appliquer(c);
-        Journal.ouvrir(new File(Config.debugDossier(), "journal.txt"));
-        debutMs = System.currentTimeMillis();
-        Journal.log("===== BOT STARTED =====");
-        FlowEngine.charger(c);          // writes the state of every flow to the log
-        FlowEngine.seul = essai != null ? essai.getString("flow") : null;
         if (essai != null) {
             if (essai.containsKey("attaques")) Config.attaques = essai.getInt("attaques");
             if (essai.containsKey("duree")) Config.duree = essai.getInt("duree");
@@ -110,11 +104,7 @@ final class Controle {
         attaque = faites = suivants = blocages = 0;
         total = Config.attaques;
         etat = Etat.MARCHE;
-        Journal.log("Settings: village=" + Config.village + " · attacks=" + (Config.attaques == 0 ? "endless" : String.valueOf(Config.attaques))
-                + " · surrender after=" + (Config.duree > 0 ? Math.round(Config.duree) + " s" : "never")
-                + " · surrender if frozen=" + (Config.capitulerSiFige > 0 ? Config.capitulerSiFige + " s" : "never")
-                + " · debug=" + (Config.debug ? "on" : "off"));
-        Journal.log("Mode: " + (FlowEngine.seul != null ? "run one flow once" : "attack loop (flows decide what happens between attacks)"));
+        Journal.ouvrir(new File(Config.debugDossier(), "journal.txt"));
         fil = new Thread(Controle::tourner, "bot");
         fil.start();
         prevenir();
@@ -133,12 +123,6 @@ final class Controle {
         try {
             TelAndroid tel = new TelAndroid();
             tel.preparer();
-            Journal.log("Screen sharing is on and the game is in front: ready");
-            if (FlowEngine.seul != null) {
-                FlowEngine.executerSeul(tel);
-                fin = "Done: the flow finished.";
-                return;
-            }
             boolean nuit = Config.village.equals("ouvriers");
             if (Config.village.equals("auto")) {
                 Boolean n = Combat.detecterVillage(tel, 30);
@@ -151,7 +135,7 @@ final class Controle {
                 nuit = n;
             }
             double duree = nuit ? 0 : Config.duree;     // base des ouvriers : combat jusqu'au bout
-            Combat.boucle(tel, FlowEngine.attaques(Config.attaques, nuit), Config.debug, nuit, duree);
+            Combat.boucle(tel, Config.attaques, Config.debug, nuit, duree);
             fin = "Done: " + faites + " attack(s) finished.";
         } catch (Arret a) {
             Journal.log("Stop requested.");
@@ -170,10 +154,6 @@ final class Controle {
                 if (l.contains("fr.glime")) Journal.log("    " + l.trim());
             }
         } finally {
-            long secondes = Math.max(0, (System.currentTimeMillis() - debutMs) / 1000);
-            Journal.log("===== BOT STOPPED: " + (arretDemande ? "you stopped it (Stop button, notification or volume-down)" : fin != null ? fin : "ended")
-                    + " · ran " + (secondes / 60) + " min " + (secondes % 60) + " s · " + faites + " attack(s) done · "
-                    + suivants + " village(s) skipped · " + blocages + " block(s) =====");
             derniereFin = arretDemande ? null : fin;
             synchronized (Controle.class) { fil = null; }
             etat = Etat.ARRETE;
