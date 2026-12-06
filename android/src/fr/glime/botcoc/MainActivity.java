@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private static final int NOIR = 0xFF000000, CARTE = 0xFF0A0A0A, BORD = 0xFF3A0A55, VIOLET = 0xFF61008A;
     private static final int VIOLET_CLAIR = 0xFFC79BE0, TEXTE = 0xFFEEEEEE, DOUX = 0xFF9A8AA6;
-    private static final int ROUGE = 0xFFFF6B6B, VERT = 0xFF7FD18B, GRIS_JOURNAL = 0xFFBDBDBD;
+    private static final int ROUGE = 0xFFFF6B6B, VERT = 0xFF7FD18B, GRIS_JOURNAL = 0xFFBDBDBD, ORANGE = 0xFFFFB74D;
 
     private SharedPreferences prefs;
     private float dp;
@@ -184,6 +184,8 @@ public final class MainActivity extends Activity {
         prefs = Reglages.prefs(this);
         Config.opencv();
         Fichiers.installer(this);
+        FlowStore.charger(this);           // creates flows.json from the default flows on the first start
+        Journal.ouvrir(new java.io.File(Config.debugDossier(), "journal.txt"));   // brings back the last 100 log lines
         getWindow().setStatusBarColor(NOIR);
         getWindow().setNavigationBarColor(NOIR);
 
@@ -194,6 +196,14 @@ public final class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(px(16), px(20), px(16), px(16));
         defile.addView(col);
+
+        TextView versFlux = texte(14, VIOLET_CLAIR, true);
+        versFlux.setText("⚙  Flows & automations  ›");
+        versFlux.setGravity(Gravity.CENTER);
+        versFlux.setBackground(fond(NOIR, px(14), VIOLET, Math.max(1, px(1))));
+        versFlux.setOnClickListener(v -> startActivity(new Intent(this, FlowsActivity.class)));
+        col.addView(versFlux, marge(-1, px(44), 0));
+        col.addView(new View(this), new LinearLayout.LayoutParams(1, px(14)));
 
         alerte = texte(13, ROUGE, false);
         alerte.setPadding(px(10), 0, px(10), px(12));
@@ -279,6 +289,11 @@ public final class MainActivity extends Activity {
         tete.setGravity(Gravity.CENTER_VERTICAL);
         titreJournal = titre("Status");
         tete.addView(titreJournal, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView logComplet = texte(13, VIOLET_CLAIR, true);
+        logComplet.setText("Full log ›");
+        logComplet.setPadding(px(10), px(8), px(14), px(8));
+        logComplet.setOnClickListener(v -> startActivity(new Intent(this, LogActivity.class)));
+        tete.addView(logComplet);
         tete.addView(interrupteur("History", () -> prefs.getBoolean("historique", false),
                 c -> prefs.edit().putBoolean("historique", c).apply()));
         col.addView(tete, marge(-1, -2, 16));
@@ -354,8 +369,10 @@ public final class MainActivity extends Activity {
         majJournal();
     }
 
-    private static int couleurDe(String l) {
-        if (l.matches(".*(Blocked|can't place|Error).*")) return ROUGE;
+    static int couleurDe(String l) {
+        if (l.contains("=====")) return VIOLET_CLAIR;
+        if (l.contains("SKIPPED")) return ORANGE;
+        if (l.matches(".*(FAILED|INTERRUPTED|STOPPED THE BOT|Blocked|can't place|Error|cannot read|NOT run).*")) return ROUGE;
         if (l.matches(".*(Done:|checked: everything is deployed|Main village:|Builder Base).*")) return VERT;
         if (l.matches(".*(Attack #|→).*")) return VIOLET_CLAIR;
         return GRIS_JOURNAL;
@@ -367,6 +384,7 @@ public final class MainActivity extends Activity {
         if (t.isEmpty()) return;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^Attack #(\\d+)").matcher(t);
         if (m.find()) phaseTexte = "Attack " + m.group(1) + ": looking for a village";
+        else if (t.startsWith("Flow '") && t.contains("' started")) phaseTexte = "Running flow: " + t.substring(6, t.indexOf("' started"));
         else if (t.startsWith("Village detected")) {
             String v = t.replace("Village detected: ", "");
             phaseTexte = v.isEmpty() ? v : Character.toUpperCase(v.charAt(0)) + v.substring(1);
