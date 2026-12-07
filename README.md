@@ -30,6 +30,16 @@
 
 <p align="center"><img src="docs/bot-coc-run.png" width="820" alt="example run"><br><sub>example output</sub></p>
 
+## Automations
+
+A page on both apps (PC: the "Automations" tab; Android: the button at the top of the main screen) to build flows by hand: steps with images, links on success or failure, triggers, repeat rules, and a log of every step (last 100 lines, scrollable).
+
+- **Ready-made flow "Wall upgrade"** (made from a screen recording): when the gold or elixir bar is full (98 % by default, checked between two attacks), the bot opens the Build list, scrolls to a wall row whose price is white (not red), taps the Upgrade button of the resource that is affordable, confirms, and repeats until nothing is affordable, then closes the list and goes back to attacking.
+- **Stop** at any moment: the Stop button of the Bot tab / the Automations page / the Android notification stops the bot and any running flow. **Run this flow now** runs one flow alone.
+- The two attack loops are listed as built-in flows; their buttons can be changed, they cannot be deleted.
+- Flows are saved on the device (PC: app settings; Android: `flows/flows.json`) and created from `templates/flows_default.json` on first start. The engine is `flux.py` (PC, adb) and `FlowRunner.java` (Android).
+- Images shipped with the wall flow are in `templates/flows/` (cut from a 1296x592 recording, scaled to your screen automatically). If a step does not find its button on your phone, replace its image with a crop of your own screenshot.
+
 ## Install
 
 ```bash
@@ -97,7 +107,3 @@ adb shell cmd game set --mode 3 --downscale 0.5 --fps 30 com.supercell.clashofcl
 Then open the "Bot CoC" app, set it up and tap "Lancer": it opens the game, the pill and starts attacking.
 
 Fan-made, not affiliated with or endorsed by Supercell.
-
-## Flows (Android)
-
-Automations and the attack cycle are now editable in the app (**Flows & automations**) and stored in `flows.json`. See [FLOWS.md](FLOWS.md).

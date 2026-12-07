@@ -22,6 +22,7 @@ Kirigami.ApplicationWindow {
     readonly property int etoile: 20
     readonly property int retrait: etoile / 2
 
+    property int ecran: 0                 // 0 = Bot, 1 = Automations
     property string phase: "Prêt"
     property string detail: "Choisis les réglages puis lance le bot."
 
@@ -29,7 +30,7 @@ Kirigami.ApplicationWindow {
     width: 920
     height: Math.max(580, minimumHeight)
     minimumWidth: 680
-    minimumHeight: Math.max(460, gauche.implicitHeight + Kirigami.Units.gridUnit * 2)
+    minimumHeight: Math.max(460, gauche.implicitHeight + Kirigami.Units.gridUnit * 5)
     color: noir
 
     Kirigami.Theme.inherit: false
@@ -101,6 +102,7 @@ Kirigami.ApplicationWindow {
     }
 
     function recevoir(l) {
+        automations.ajouterLigne(l)               // the flow engine's lines also go to the Automations log
         journal.append({ texte: l, couleur: couleurDe(l) })
         if (journal.count > 3000)
             journal.remove(0, 500)
@@ -115,7 +117,17 @@ Kirigami.ApplicationWindow {
         journal.clear()
         phase = "Démarrage"
         detail = ""
-        bot.lancer(reglages.village, reglages.attaques, reglages.duree, reglages.fige, argumentsButin())
+        bot.lancer(reglages.village, reglages.attaques, reglages.duree, reglages.fige, argumentsButin() + " --flux " + automations.exporterFlux())
+    }
+
+    // a flow started by hand from the Automations page: runs it alone, then stops
+    function lancerFlux(id) {
+        if (bot.actif || id === "") return
+        journal.clear()
+        phase = "Démarrage"
+        detail = ""
+        bot.lancer(reglages.village, reglages.attaques, reglages.duree, reglages.fige,
+                   argumentsButin() + " --flux " + automations.exporterFlux() + " --flux-seul " + id)
     }
 
     function argumentsButin() {
@@ -260,14 +272,59 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    component Onglet: QQC2.Button {
+        id: onglet
+        Layout.fillWidth: true
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 2
+        checkable: true
+        contentItem: QQC2.Label {
+            text: onglet.text
+            color: onglet.checked ? "#ffffff" : fenetre.violetClair
+            font.bold: onglet.checked
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: fenetre.arrondi
+            color: onglet.checked ? fenetre.violet : onglet.hovered ? "#14001f" : fenetre.noir
+            border.color: onglet.checked ? fenetre.violet : fenetre.bord
+        }
+    }
+
     pageStack.initialPage: Kirigami.Page {
         id: page
         padding: Kirigami.Units.gridUnit
         globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
         background: Rectangle { color: fenetre.noir }
 
-        RowLayout {
+        ColumnLayout {
             anchors.fill: parent
+            spacing: Kirigami.Units.largeSpacing
+
+            QQC2.ButtonGroup { id: onglets }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                Onglet {
+                    text: "Bot"
+                    checked: fenetre.ecran === 0
+                    QQC2.ButtonGroup.group: onglets
+                    onClicked: fenetre.ecran = 0
+                }
+                Onglet {
+                    text: "Automations"
+                    checked: fenetre.ecran === 1
+                    QQC2.ButtonGroup.group: onglets
+                    onClicked: fenetre.ecran = 1
+                }
+            }
+
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: fenetre.ecran
+
+        RowLayout {
             spacing: Kirigami.Units.gridUnit
 
             ColumnLayout {
@@ -523,6 +580,15 @@ Kirigami.ApplicationWindow {
                             font.family: Kirigami.Theme.fixedWidthFont.family
                         }
                     }
+                }
+            }
+        }
+
+                FlowsPage {
+                    id: automations
+                    running: bot.actif
+                    onRunRequested: id => fenetre.lancerFlux(id)
+                    onStopRequested: bot.arreter()
                 }
             }
         }
