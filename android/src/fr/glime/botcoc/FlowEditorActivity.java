@@ -259,6 +259,12 @@ public final class FlowEditorActivity extends Activity {
         LinearLayout c = Ui.carte(this);
         c.addView(Ui.champ(this, "Name", f.optString("name"), "Flow name", Ui.TEXTE_SIMPLE, v -> ecrire(f, "name", v)));
         c.addView(Ui.champ(this, "Note (optional)", f.optString("note"), "What this flow is for", Ui.TEXTE_LONG, v -> ecrire(f, "note", v)), haut(10));
+        if (f.optBoolean("builtin")) {
+            TextView b = Ui.texte(this, 12, Ui.VIOLET_CLAIR, false);
+            b.setText("Built-in attack flow: the steps run the original code of the bot. Replacing a button image on a step changes the button the loop looks for; "
+                    + "the other options of those steps are not used. Switching the flow off stops the bot from attacking in this village (the automations keep running).");
+            c.addView(b, haut(8));
+        }
         c.addView(Ui.interrupteur(this, "Enabled", f.optBoolean("enabled", true), on -> ecrire(f, "enabled", on)), haut(10));
         c.addView(Ui.choix(this, "Village", labels(FlowStore.VILLAGES), keys(FlowStore.VILLAGES), f.optString("village"), v -> {
             ecrire(f, "village", v);
@@ -602,6 +608,8 @@ public final class FlowEditorActivity extends Activity {
                 nombre(c, st, "Scroll at most (times)", "maxScrolls", 1, 100);
                 curseurMatch(c, st);
                 c.addView(Ui.interrupteur(this, "Tap it once found", st.optBoolean("tapFound"), on -> ecrire(st, "tapFound", on)), haut(10));
+                c.addView(Ui.interrupteur(this, "Continue below the row tapped before (try the next row down)", st.optBoolean("afterLast"),
+                        on -> ecrire(st, "afterLast", on)), haut(6));
                 c.addView(Ui.interrupteur(this, "Only rows whose price is not red (affordable)", st.optBoolean("affordableOnly"),
                         on -> ecrire(st, "affordableOnly", on)), haut(6));
                 break;
@@ -902,7 +910,11 @@ public final class FlowEditorActivity extends Activity {
         col.addView(boutonLancer, haut(24));
         majLancer();
         TextView note = Ui.texte(this, 12, Ui.DOUX, false);
-        note.setText("Runs only this flow, once the bot has screen access. The Stop button (or the notification) stops it at any moment. "
+        JSONObject cur = flow();
+        note.setText(cur != null && cur.optBoolean("builtin")
+                ? "Starts the built-in attack loop of this village with the settings of the Bot page (number of attacks, loot, duration), even if the flow is switched off. "
+                + "The button images above are the ones the loop looks for. The Stop button (or the notification) stops it at any moment."
+                : "Runs only this flow, once the bot has screen access. The Stop button (or the notification) stops it at any moment. "
                 + "Changes made while the bot runs apply the next time it starts.");
         col.addView(note, haut(8));
         if (journal != null) journal.stop();

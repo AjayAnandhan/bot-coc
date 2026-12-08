@@ -3261,6 +3261,9 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
     retour_essaye = False
     while not max_attaques or faites < max_attaques:
         try:
+            if FLUX is not None and not FLUX.attaque_active(nuit):
+                FLUX.repos(tel)                # the attack flow is switched off on the Automations page
+                continue
             if nuit:
                 une_attaque_nuit(tel, faites + 1, debug, duree)
             else:
@@ -4348,6 +4351,14 @@ def main():
                     FLUX = flux.Flux(flux.decode_flux(a.flux), TEMPLATES, say=log, nuit=a.nuit)
                 except Exception as e:         # the attack loop must not depend on the flows
                     log(f"[flow] flows not loaded: {e}")
+            if FLUX is not None:
+                FLUX.synchroniser_boutons()    # buttons edited on the built-in flows become the attack loop's buttons
+            if a.flux_seul in ("home-attack", "night-attack"):
+                # a built-in flow started by hand = the real attack loop of that village (Bot page settings)
+                a.nuit, a.auto = a.flux_seul == "night-attack", False
+                if FLUX is not None:
+                    FLUX.force_attaque = True
+                a.flux_seul = None
             if a.flux_seul:
                 if FLUX is None:
                     sys.exit("--flux-seul needs --flux")

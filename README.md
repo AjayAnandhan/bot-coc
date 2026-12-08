@@ -34,9 +34,9 @@
 
 A page on both apps (PC: the "Automations" tab; Android: the button at the top of the main screen) to build flows by hand: steps with images, links on success or failure, triggers, repeat rules, and a log of every step (last 100 lines, scrollable).
 
-- **Ready-made flow "Wall upgrade"** (made from a screen recording): when the gold or elixir bar is full (98 % by default, checked between two attacks), the bot opens the Build list, scrolls to a wall row whose price is white (not red), taps the Upgrade button of the resource that is affordable, confirms, and repeats until nothing is affordable, then closes the list and goes back to attacking.
+- **Ready-made flow "Wall upgrade"** (made from a screen recording): when the gold or elixir bar is full (98 % by default, checked between two attacks), the bot opens the Build list, taps the first wall row, taps the Upgrade button of the resource whose price is white (not red), confirms, and repeats. If neither price is affordable it tries the next, cheaper wall row, and only after the whole list is tried does it close the list and go back to attacking.
 - **Stop** at any moment: the Stop button of the Bot tab / the Automations page / the Android notification stops the bot and any running flow. **Run this flow now** runs one flow alone.
-- The two attack loops are listed as built-in flows; their buttons can be changed, they cannot be deleted.
+- The two attack loops are listed as built-in flows; they cannot be deleted. "Run this flow now" on one starts the real attack loop of that village with the Bot page settings. A button image you replace on a built-in step becomes the button the loop looks for (the original is kept as `templates/NAME.orig.png` and comes back if you put the step back). Switch one off and the bot no longer attacks in that village: it only runs the automations (storage check every 10 s).
 - Flows are saved on the device (PC: app settings; Android: `flows/flows.json`) and created from `templates/flows_default.json` on first start. The engine is `flux.py` (PC, adb) and `FlowRunner.java` (Android).
 - Images shipped with the wall flow are in `templates/flows/` (cut from a 1296x592 recording, scaled to your screen automatically). If a step does not find its button on your phone, replace its image with a crop of your own screenshot.
 

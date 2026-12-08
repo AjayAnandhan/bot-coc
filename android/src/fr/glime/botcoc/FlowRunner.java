@@ -50,7 +50,7 @@ final class FlowRunner {
     }
 
     static final int MAX_STEPS = 400;
-    static final double RED_SHARE_MAX = 0.30;
+    static final double RED_SHARE_MAX = 0.50;      // white text ~0-35 % red pixels, red text 70-100 %
 
     private final Env env;
     private final FlowStore store;
@@ -58,6 +58,9 @@ final class FlowRunner {
     private final Map<String, Double> lastEnd = new HashMap<>();
     private double lastUnknown = -1e9;
     private boolean saidNone;
+    private double lastRow = -1;          // y of the list row tapped last (to continue below it)
+    private boolean saidIdle;
+    private boolean forceAttack;
 
     FlowRunner(Env env, FlowStore store, boolean night) {
         this.env = env;
@@ -66,6 +69,8 @@ final class FlowRunner {
     }
 
     void setNight(boolean night) { this.night = night; }
+
+    void setForceAttack(boolean on) { forceAttack = on; }
 
     private void say(String s) { env.log("[flow] " + s); }
 
@@ -100,6 +105,7 @@ final class FlowRunner {
     private String once(JSONObject flow, int depth, double t0, double max) {
         JSONArray steps = flow.optJSONArray("steps");
         int n = steps == null ? 0 : steps.length();
+        lastRow = -1;
         Map<String, Integer> index = new HashMap<>();
         for (int i = 0; i < n; i++) index.put(steps.optJSONObject(i).optString("id"), i);
         int i = 0, done = 0;
@@ -306,6 +312,7 @@ final class FlowRunner {
         }
         say(String.format(Locale.US, "%s: found after %d scroll(s) at (%d, %d) score %.2f", head, n,
                 (int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2), h[4]));
+        lastRow = h[1] + h[3] / 2;
         if (s.optBoolean("tapFound")) {
             env.tap((int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2));
             say(head + ": tapped it");
@@ -327,6 +334,11 @@ final class FlowRunner {
                 saidNone = true;
             }
             hits = good;
+        }
+        if (s.optBoolean("afterLast") && lastRow >= 0) {            // only the rows below the one tried before
+            List<double[]> below = new ArrayList<>();
+            for (double[] h : hits) if (h[1] + h[3] / 2 > lastRow + 0.4 * h[3]) below.add(h);
+            hits = below;
         }
         return pick(hits, s.optString("pick", "best"));
     }
@@ -351,8 +363,28 @@ final class FlowRunner {
             return false;
         }
         boolean ok = p[2] <= RED_SHARE_MAX;
-        say(String.format(Locale.US, "%s: %s price %s (%.0f%% red) -> %s", head, name, ok ? "white" : "red", p[2] * 100, ok ? "enough" : "not enough"));
+        say(String.format(Locale.US, "%s: %s price %s (%.0f%% red, %d white / %d red px) -> %s", head, name, ok ? "white" : "red", p[2] * 100,
+                (int) p[0], (int) p[1], ok ? "enough" : "not enough"));
         return ok;
+    }
+
+    // ------------------------------------------------------------------ attack on/off
+
+    /** The Enabled switch of the two built-in attack flows: off means the bot does not attack. */
+    boolean attackOn(boolean night) {
+        if (forceAttack) return true;
+        JSONObject f = store.flow(night ? "night-attack" : "home-attack");
+        return f == null || f.optBoolean("enabled", true);
+    }
+
+    /** The attack flow is off: only the automations run (the triggers are checked every 10 s). */
+    void idle() {
+        if (!saidIdle) {
+            say("attack flow is switched off: only the automations run");
+            saidIdle = true;
+        }
+        afterAttack();
+        env.sleep(10);
     }
 
     // ------------------------------------------------------------------ triggers

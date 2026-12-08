@@ -539,6 +539,7 @@ final class FlowStore {
                     f.put("id", id);
                 }
                 fillFlow(f);
+                fillKeys(f);
                 propre.put(f);
             }
             root.put("flows", propre);
@@ -623,6 +624,23 @@ final class FlowStore {
         f.put("steps", propres);
     }
 
+    /** Built-in flows: each step that uses a button of the attack loop remembers its original name (key), so a
+     *  button you replace is the one the loop looks for. Older files get the keys here. */
+    private void fillKeys(JSONObject f) throws JSONException {
+        if (!f.optBoolean("builtin")) return;
+        JSONObject d = defaultFlow(f.optString("id"));
+        if (d == null) return;
+        JSONArray st = f.optJSONArray("steps"), ds = d.optJSONArray("steps");
+        for (int i = 0; st != null && i < st.length(); i++) {
+            JSONObject s = st.getJSONObject(i);
+            if (!s.optString("key").isEmpty()) continue;
+            for (int k = 0; ds != null && k < ds.length(); k++) {
+                JSONObject x = ds.getJSONObject(k);
+                if (x.optString("id").equals(s.optString("id")) && !x.optString("key").isEmpty()) s.put("key", x.optString("key"));
+            }
+        }
+    }
+
     private void fillStep(JSONObject s) throws JSONException {
         String ac = s.optString("action");
         boolean connu = false;
@@ -674,6 +692,8 @@ final class FlowStore {
         s.put("scrollPct", clamp(s.optInt("scrollPct", 30), 5, 90));
         s.put("pick", pick(s.optString("pick"), PICKS));
         s.put("affordableOnly", s.optBoolean("affordableOnly", false));
+        s.put("afterLast", s.optBoolean("afterLast", false));
+        s.put("key", s.optString("key", ""));
         s.put("textSpan", Math.max(1, Math.min(12, s.optDouble("textSpan", 5.2))));
     }
 

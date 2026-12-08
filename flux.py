@@ -9,6 +9,7 @@ Stopping works as everywhere in the bot: SIGTERM raises KeyboardInterrupt, which
 """
 import base64
 import json
+import shutil
 import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -18,7 +19,7 @@ import numpy as np
 
 SCALES = (1.0, 0.93, 1.07, 0.86, 1.15, 0.8, 1.25)
 MAX_STEPS = 400            # steps in one run: a flow that loops through its links is stopped
-RED_SHARE_MAX = 0.30       # a price whose text is more than 30 % red is "not enough"
+RED_SHARE_MAX = 0.50       # a price whose text is more than half red is "not enough" (white text ~0-35 %, red text 70-100 %)
 LEFT_OF_BAR = 5.2          # length of a resource bar, in widths of its icon
 SAMPLES = {"gold": "flows/hud_coin", "elixir": "flows/hud_drop"}
 
@@ -168,6 +169,9 @@ class Flux:
         self.sans_barre = 0.0
         self.t_inconnu = 0.0
         self.deja_dit = False
+        self.derniere_ligne = None         # y of the list row tapped last (to continue below it)
+        self.repos_dit = False
+        self.force_attaque = False         # a built-in attack flow started by hand ignores its Enabled switch
 
     # --- helpers
     def dire(self, message):
@@ -260,6 +264,7 @@ class Flux:
 
     def une_fois(self, tel, flow, profondeur, t0, maxi):
         steps = flow.get("steps", [])
+        self.derniere_ligne = None
         index = {s["id"]: i for i, s in enumerate(steps)}
         i, faits = 0, 0
         while i < len(steps):
@@ -388,6 +393,8 @@ class Flux:
                     self.dire(f"{entete}: {len(hits)} row(s) seen, none affordable")
                     self.deja_dit = True
                 hits = bons
+            if s.get("afterLast") and self.derniere_ligne is not None:      # only the rows below the one tried before
+                hits = [hh for hh in hits if hh.cy > self.derniere_ligne + 0.4 * hh.h]
             return img, self.choisir(hits, s.get("pick", "best"))
 
         def glisser(vers_fin):
@@ -419,6 +426,7 @@ class Flux:
             self.dire(f"{entete}: not found after {n} scroll(s)")
             return False
         self.dire(f"{entete}: found after {n} scroll(s) at ({h0.cx}, {h0.cy}) score {h0.score:.2f}")
+        self.derniere_ligne = h0.cy
         if s.get("tapFound"):
             tel.toucher((h0.cx, h0.cy))
             self.dire(f"{entete}: tapped it")
@@ -443,8 +451,56 @@ class Flux:
             self.dire(f"{entete}: {nom} price not readable, taken as not enough")
             return False
         ok = part <= RED_SHARE_MAX
-        self.dire(f"{entete}: {nom} price {'white' if ok else 'red'} ({part * 100:.0f}% red) -> {'enough' if ok else 'not enough'}")
+        self.dire(f"{entete}: {nom} price {'white' if ok else 'red'} ({part * 100:.0f}% red, {blanc} white / {rouge} red px) -> {'enough' if ok else 'not enough'}")
         return ok
+
+    # --- the buttons of the built-in attack flows
+    def synchroniser_boutons(self):
+        """A button image changed on a step of a built-in flow becomes the file the attack loop looks for
+        (templates/KEY.png, the original kept as KEY.orig.png); a step put back to its original gets it back."""
+        for f in self.flows:
+            if not f.get("builtin"):
+                continue
+            for s in f.get("steps", []):
+                cle = s.get("key") or ""
+                if not cle:
+                    continue
+                im = s.get("image") or {}
+                dest, sauve = self.templates / (cle + ".png"), self.templates / (cle + ".orig.png")
+                try:
+                    if im.get("kind") == "file":
+                        ref = im.get("ref", "")
+                        src = Path(unquote(urlparse(ref).path)) if ref.startswith("file:") else Path(ref)
+                        if not src.is_file():
+                            self.dire(f"button image of \"{cle}\" not found: {src}")
+                            continue
+                        if dest.is_file() and not sauve.exists():
+                            shutil.copyfile(dest, sauve)
+                        if not dest.is_file() or dest.read_bytes() != src.read_bytes():
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(src, dest)
+                            self.dire(f"button \"{cle}\" now uses {src.name}")
+                    elif sauve.exists():
+                        shutil.copyfile(sauve, dest)
+                        sauve.unlink()
+                        self.dire(f"button \"{cle}\" back to the original image")
+                except OSError as e:
+                    self.dire(f"button \"{cle}\": {e}")
+
+    # --- attack on/off (the Enabled switch of the two built-in attack flows)
+    def attaque_active(self, nuit):
+        if self.force_attaque:
+            return True
+        f = self.flux("night-attack" if nuit else "home-attack")
+        return f is None or f.get("enabled", True)
+
+    def repos(self, tel):
+        """The attack flow is switched off: only the automations run (checks the triggers every 10 s)."""
+        if not self.repos_dit:
+            self.dire("attack flow is switched off: only the automations run")
+            self.repos_dit = True
+        self.apres_attaque(tel)
+        time.sleep(10)
 
     # --- triggers
     def village_ok(self, flow):

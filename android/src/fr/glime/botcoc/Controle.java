@@ -94,6 +94,12 @@ final class Controle {
         appliquer(c);
         FlowRuntime.init(c);
         fluxSeul = essai != null ? essai.getString("flux") : null;
+        if ("home-attack".equals(fluxSeul) || "night-attack".equals(fluxSeul)) {
+            // a built-in flow started by hand = the real attack loop of that village (Bot page settings)
+            Config.village = "home-attack".equals(fluxSeul) ? "principal" : "ouvriers";
+            fluxSeul = null;
+            FlowRuntime.forceAttack();
+        }
         if (essai != null) {
             if (essai.containsKey("attaques")) Config.attaques = essai.getInt("attaques");
             if (essai.containsKey("duree")) Config.duree = essai.getInt("duree");

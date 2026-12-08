@@ -9,6 +9,7 @@ final class FlowRuntime {
 
     private static Context app;
     private static volatile FlowRunner runner;
+    private static volatile boolean forceAttack;      // a built-in attack flow started by hand ignores its Enabled switch
 
     static void init(Context c) {
         app = c.getApplicationContext();
@@ -20,7 +21,12 @@ final class FlowRuntime {
         if (app == null) return;
         try {
             FlowStore snap = FlowsActivity.magasin(app).snapshot();
+            java.util.Set<String> changed = new java.util.HashSet<>();
+            for (String m : FlowSync.apply(snap.flows(), FlowsActivity.imagesDossier(app), Config.templates(), changed)) Journal.log("[flow] " + m);
+            for (String k : changed) Gabarits.oublier(k);            // the attack loop reloads those buttons
             runner = new FlowRunner(new FlowEnv(tel, FlowsActivity.imagesDossier(app)), snap, night);
+            runner.setForceAttack(forceAttack);
+            forceAttack = false;
         } catch (RuntimeException e) {
             Journal.log("[flow] flows not loaded: " + e.getMessage());
             runner = null;
@@ -29,12 +35,33 @@ final class FlowRuntime {
 
     static void end() { runner = null; }
 
+    static void forceAttack() { forceAttack = true; }
+
     /** Between two attacks: a storage is full? every N minutes? */
     static void afterAttack() {
         FlowRunner r = runner;
         if (r == null) return;
         try {
             r.afterAttack();
+        } catch (Arret a) {
+            throw a;
+        } catch (RuntimeException e) {
+            Journal.log("[flow] error: " + e);
+        }
+    }
+
+    /** False when the Enabled switch of the attack flow of this village is off. */
+    static boolean attackOn(boolean night) {
+        FlowRunner r = runner;
+        return r == null || r.attackOn(night);
+    }
+
+    /** The attack flow is off: waits and lets the triggers run. */
+    static void idle() {
+        FlowRunner r = runner;
+        if (r == null) return;
+        try {
+            r.idle();
         } catch (Arret a) {
             throw a;
         } catch (RuntimeException e) {

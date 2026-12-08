@@ -126,7 +126,9 @@ Kirigami.ApplicationWindow {
         journal.clear()
         phase = "Démarrage"
         detail = ""
-        bot.lancer(reglages.village, reglages.attaques, reglages.duree, reglages.fige,
+        // a built-in attack flow = the real attack loop of that village, with the settings of the Bot tab
+        const village = id === "home-attack" ? "principal" : id === "night-attack" ? "ouvriers" : reglages.village
+        bot.lancer(village, reglages.attaques, reglages.duree, reglages.fige,
                    argumentsButin() + " --flux " + automations.exporterFlux() + " --flux-seul " + id)
     }
 

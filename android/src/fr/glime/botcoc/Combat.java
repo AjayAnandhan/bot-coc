@@ -1194,6 +1194,10 @@ final class Combat {
         boolean retourEssaye = false;
         while (maxAttaques == 0 || faites < maxAttaques) {
             try {
+                if (!FlowRuntime.attackOn(nuit)) {          // the attack flow is switched off on the Automations page
+                    FlowRuntime.idle();
+                    continue;
+                }
                 if (nuit) Nuit.uneAttaque(tel, faites + 1, debug, duree);
                 else uneAttaque(tel, faites + 1, debug);
                 faites++;

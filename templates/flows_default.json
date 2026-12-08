@@ -56,7 +56,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "combat"
     },
     {
      "id": "s2",
@@ -86,7 +88,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "trouver_partie"
     },
     {
      "id": "s3",
@@ -116,7 +120,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "suivant",
      "routine": "search_loot"
     },
     {
@@ -147,7 +153,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "routine": "deploy_troops"
     },
     {
@@ -178,7 +186,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "routine": "cast_spells"
     },
     {
@@ -209,7 +219,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "terminer_bataille",
      "routine": "watch_battle"
     },
     {
@@ -240,7 +252,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "confirmer"
     },
     {
      "id": "s8",
@@ -270,7 +284,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "rentrer_village"
     }
    ]
   },
@@ -329,7 +345,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "nuit/combat"
     },
     {
      "id": "s2",
@@ -359,7 +377,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "nuit/trouver"
     },
     {
      "id": "s3",
@@ -389,7 +409,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "routine": "deploy_troops"
     },
     {
@@ -420,7 +442,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "routine": "watch_battle"
     },
     {
@@ -451,14 +475,16 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": "nuit/rentrer"
     }
    ]
   },
   {
    "id": "wall-upgrade",
    "name": "Wall upgrade",
-   "note": "Runs by itself when a storage is full: opens the Build list, finds a wall row you can afford, upgrades with gold or elixir (whichever price is white, not red), and repeats until nothing is affordable. Images come from a screen recording; if a step does not find its button on your phone, replace its image with a screenshot crop from your own game.",
+   "note": "Runs by itself when a storage is full: opens the Build list, taps the first wall row, upgrades with gold or elixir (whichever price is white, not red); if neither is affordable it tries the next, cheaper wall row, scrolling the whole list, and repeats until no wall row is affordable. Images come from a screen recording; if a step does not find its button on your phone, replace its image with a screenshot crop from your own game.",
    "builtin": false,
    "enabled": true,
    "village": "home",
@@ -511,7 +537,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s2",
@@ -542,7 +570,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s3",
@@ -573,11 +603,13 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s4",
-     "name": "Scroll to a wall row you can afford",
+     "name": "Scroll to the first wall row",
      "action": "scroll_find",
      "enabled": true,
      "image": {
@@ -603,8 +635,10 @@
      "areaY": 55,
      "scrollPct": 28,
      "pick": "top",
-     "affordableOnly": true,
+     "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "direction": "down",
      "maxScrolls": 30,
      "tapFound": true
@@ -638,7 +672,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "resource": "gold",
      "method": "red_text"
     },
@@ -671,7 +707,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s7",
@@ -688,7 +726,7 @@
      "retries": 2,
      "waitAfter": 500,
      "ok": "step:s8",
-     "fail": "step:s11",
+     "fail": "step:s14",
      "zone": [
       18,
       62,
@@ -702,7 +740,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "resource": "elixir",
      "method": "red_text"
     },
@@ -735,7 +775,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s9",
@@ -766,7 +808,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s10",
@@ -796,7 +840,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "seconds": 1.5
     },
     {
@@ -828,7 +874,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
-     "textSpan": 5.2
+     "afterLast": false,
+     "textSpan": 5.2,
+     "key": ""
     },
     {
      "id": "s12",
@@ -858,7 +906,9 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "result": "done"
     },
     {
@@ -889,8 +939,46 @@
      "scrollPct": 30,
      "pick": "best",
      "affordableOnly": false,
+     "afterLast": false,
      "textSpan": 5.2,
+     "key": "",
      "result": "success"
+    },
+    {
+     "id": "s14",
+     "name": "Not enough for this row: try the next (cheaper) wall row",
+     "action": "scroll_find",
+     "enabled": true,
+     "image": {
+      "kind": "builtin",
+      "ref": "flows/wall_row_label",
+      "srcH": 592
+     },
+     "match": 0.85,
+     "timeout": 10,
+     "retries": 2,
+     "waitAfter": 1300,
+     "ok": "step:s5",
+     "fail": "step:s11",
+     "zone": [
+      68,
+      8,
+      100,
+      92
+     ],
+     "offX": 0,
+     "offY": 0,
+     "areaX": 84,
+     "areaY": 55,
+     "scrollPct": 28,
+     "pick": "top",
+     "affordableOnly": false,
+     "afterLast": true,
+     "textSpan": 5.2,
+     "key": "",
+     "direction": "down",
+     "maxScrolls": 30,
+     "tapFound": true
     }
    ]
   }
@@ -955,7 +1043,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      }
     ]
    }
@@ -967,7 +1057,7 @@
    "flow": {
     "id": "wall-upgrade",
     "name": "Wall upgrade",
-    "note": "Runs by itself when a storage is full: opens the Build list, finds a wall row you can afford, upgrades with gold or elixir (whichever price is white, not red), and repeats until nothing is affordable. Images come from a screen recording; if a step does not find its button on your phone, replace its image with a screenshot crop from your own game.",
+    "note": "Runs by itself when a storage is full: opens the Build list, taps the first wall row, upgrades with gold or elixir (whichever price is white, not red); if neither is affordable it tries the next, cheaper wall row, scrolling the whole list, and repeats until no wall row is affordable. Images come from a screen recording; if a step does not find its button on your phone, replace its image with a screenshot crop from your own game.",
     "builtin": false,
     "enabled": true,
     "village": "home",
@@ -1020,7 +1110,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s2",
@@ -1051,7 +1143,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s3",
@@ -1082,11 +1176,13 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s4",
-      "name": "Scroll to a wall row you can afford",
+      "name": "Scroll to the first wall row",
       "action": "scroll_find",
       "enabled": true,
       "image": {
@@ -1112,8 +1208,10 @@
       "areaY": 55,
       "scrollPct": 28,
       "pick": "top",
-      "affordableOnly": true,
+      "affordableOnly": false,
+      "afterLast": false,
       "textSpan": 5.2,
+      "key": "",
       "direction": "down",
       "maxScrolls": 30,
       "tapFound": true
@@ -1147,7 +1245,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
+      "afterLast": false,
       "textSpan": 5.2,
+      "key": "",
       "resource": "gold",
       "method": "red_text"
      },
@@ -1180,7 +1280,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s7",
@@ -1197,7 +1299,7 @@
       "retries": 2,
       "waitAfter": 500,
       "ok": "step:s8",
-      "fail": "step:s11",
+      "fail": "step:s14",
       "zone": [
        18,
        62,
@@ -1211,7 +1313,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
+      "afterLast": false,
       "textSpan": 5.2,
+      "key": "",
       "resource": "elixir",
       "method": "red_text"
      },
@@ -1244,7 +1348,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s9",
@@ -1275,7 +1381,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s10",
@@ -1305,7 +1413,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
+      "afterLast": false,
       "textSpan": 5.2,
+      "key": "",
       "seconds": 1.5
      },
      {
@@ -1337,7 +1447,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s12",
@@ -1367,7 +1479,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
+      "afterLast": false,
       "textSpan": 5.2,
+      "key": "",
       "result": "done"
      },
      {
@@ -1398,8 +1512,46 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
+      "afterLast": false,
       "textSpan": 5.2,
+      "key": "",
       "result": "success"
+     },
+     {
+      "id": "s14",
+      "name": "Not enough for this row: try the next (cheaper) wall row",
+      "action": "scroll_find",
+      "enabled": true,
+      "image": {
+       "kind": "builtin",
+       "ref": "flows/wall_row_label",
+       "srcH": 592
+      },
+      "match": 0.85,
+      "timeout": 10,
+      "retries": 2,
+      "waitAfter": 1300,
+      "ok": "step:s5",
+      "fail": "step:s11",
+      "zone": [
+       68,
+       8,
+       100,
+       92
+      ],
+      "offX": 0,
+      "offY": 0,
+      "areaX": 84,
+      "areaY": 55,
+      "scrollPct": 28,
+      "pick": "top",
+      "affordableOnly": false,
+      "afterLast": true,
+      "textSpan": 5.2,
+      "key": "",
+      "direction": "down",
+      "maxScrolls": 30,
+      "tapFound": true
      }
     ]
    }
@@ -1463,7 +1615,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s2",
@@ -1493,7 +1647,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s3",
@@ -1523,7 +1679,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      },
      {
       "id": "s4",
@@ -1553,7 +1711,9 @@
       "scrollPct": 30,
       "pick": "best",
       "affordableOnly": false,
-      "textSpan": 5.2
+      "afterLast": false,
+      "textSpan": 5.2,
+      "key": ""
      }
     ]
    }

@@ -875,6 +875,11 @@ Item {
             Card {
                 Row1 { titre: "Name"; obj: ed.f; cle: "name"; nom: true; indice: "Flow name" }
                 Row1 { titre: "Note (optional)"; obj: ed.f; cle: "note"; indice: "What this flow is for" }
+                Cap {
+                    visible: ed.f.builtin
+                    color: page.violetClair
+                    text: "Built-in attack flow: the steps run the original code of the bot. Replacing a button image on a step changes the button the loop looks for; the other options of those steps are not used. Switching the flow off stops the bot from attacking in this village (the automations keep running)."
+                }
                 Sw { text: "Enabled"; checked: ed.f.enabled; onToggled: { ed.f.enabled = checked; fm.modified(); page.refreshListe() } }
                 Row2 {
                     titre: "Village"
@@ -974,7 +979,10 @@ Item {
                     page.sauver(); page.runRequested(ed.f.id)
                 }
             }
-            Cap { text: "Runs only this flow, once the bot is connected to the phone. The Stop button (here or on the Bot tab) stops it at any moment. Changes made while the bot runs apply the next time it starts." }
+            Cap {
+                text: ed.f.builtin ? "Starts the built-in attack loop of this village with the settings of the Bot tab (number of attacks, loot, duration), even if the flow is switched off. The button images above are the ones the loop looks for. The Stop button stops it at any moment."
+                    : "Runs only this flow, once the bot is connected to the phone. The Stop button (here or on the Bot tab) stops it at any moment. Changes made while the bot runs apply the next time it starts."
+            }
             LogCard { Layout.topMargin: 8 }
             QQC2.Label {
                 Layout.fillWidth: true
@@ -1072,6 +1080,12 @@ Item {
                         text: "Tap it once found"
                         checked: cs.st ? cs.st.tapFound : false
                         onToggled: { cs.st.tapFound = checked; fm.modified() }
+                    }
+                    Sw {
+                        visible: cs.ac.key === "scroll_find"
+                        text: "Continue below the row tapped before (try the next row down)"
+                        checked: cs.st ? cs.st.afterLast : false
+                        onToggled: { cs.st.afterLast = checked; fm.modified() }
                     }
                     Sw {
                         visible: cs.ac.key === "scroll_find"
