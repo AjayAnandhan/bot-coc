@@ -3276,6 +3276,9 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
                 noter_reparations(jeu=version)
             if FLUX is not None:
                 FLUX.apres_attaque(tel)        # a storage is full? every N minutes? -> the flow starts here
+                if FLUX.stop_demande:
+                    log("[flow] a flow asked to stop the bot")
+                    break
         except Bloque as e:
             echecs += 1
             chemin = sauver(e.ecran.img, "bloque") if e.ecran is not None else None
@@ -3314,6 +3317,7 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
             recuperer(tel, nuit)
     log(f"Fin : {faites} attaque(s) terminée(s)."
         + (f" Boutons réappris tout seul : {', '.join(reappris)}." if reappris else ""))
+    return bool(max_attaques) and faites >= max_attaques and not (FLUX is not None and FLUX.stop_demande)
 
 
 # ─── Base des ouvriers (--nuit) : la barre ───────────────────────────────────
@@ -4372,7 +4376,11 @@ def main():
                 log("Village détecté : " + ("base des ouvriers" if nuit else "village principal"))
             if FLUX is not None:
                 FLUX.nuit = nuit
-            boucle(tel, a.attaques, a.debug, nuit, None if nuit else a.duree)   # ouvriers : jusqu'au bout
+            while True:                        # a run of attacks, then what the attack flow says comes next
+                lot = FLUX.taille_lot(nuit, a.attaques) if FLUX is not None else a.attaques
+                fini = boucle(tel, lot, a.debug, nuit, None if nuit else a.duree)   # ouvriers : jusqu'au bout
+                if not fini or FLUX is None or not FLUX.apres_lot(tel, nuit):
+                    break
     except KeyboardInterrupt:
         print()
         log("Arrêt demandé (Ctrl+C).")

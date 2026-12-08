@@ -171,6 +171,7 @@ class Flux:
         self.deja_dit = False
         self.derniere_ligne = None         # y of the list row tapped last (to continue below it)
         self.repos_dit = False
+        self.stop_demande = False          # a flow finished with "stop the bot"
         self.force_attaque = False         # a built-in attack flow started by hand ignores its Enabled switch
 
     # --- helpers
@@ -550,10 +551,63 @@ class Flux:
 
     def lancer_et_suites(self, tel, f, raison):
         self.lancer(tel, f, raison)
-        for g in self.flows:                               # flows that follow this one
+        if self.suite(tel, f, {f["id"]}) == "stop":
+            self.stop_demande = True
+            self.dire(f"stopping the bot (flow \"{f.get('name')}\" is set to stop when finished)")
+
+    # --- what comes after a flow
+    @staticmethod
+    def est_attaque(f):
+        return f is not None and f.get("id") in ("home-attack", "night-attack")
+
+    def suite(self, tel, f, faits, profondeur=0):
+        """Runs what follows a flow that has just ended: the flows set to follow it, then the flow named in
+        "When it is finished". Returns "resume" (back to attacking) or "stop" (stop the bot).
+        `faits` keeps a flow from running twice when it is both a follower and the named flow."""
+        fin = f.get("onFinish") or ("stop" if self.est_attaque(f) else "resume")
+        decision = "stop" if fin == "stop" else "resume"
+        if profondeur >= 4:
+            return decision
+        for g in self.flows:
             t = g.get("trigger", {})
-            if g.get("enabled", True) and t.get("type") == "after_flow" and t.get("flow") == f["id"] and self.village_ok(g):
-                self.lancer(tel, g, f"after {f.get('name')}")
+            if (g.get("enabled", True) and t.get("type") == "after_flow" and t.get("flow") == f["id"]
+                    and self.village_ok(g) and not self.est_attaque(g) and g["id"] not in faits):
+                faits.add(g["id"])
+                self.lancer(tel, g, f"after {f.get('name')}", profondeur + 1)
+                if self.suite(tel, g, faits, profondeur + 1) == "stop":
+                    decision = "stop"
+        if fin.startswith("flow:"):
+            cible = self.flux(fin[5:])
+            if cible is not None and not self.est_attaque(cible) and cible["id"] not in faits:
+                faits.add(cible["id"])
+                self.lancer(tel, cible, f"after {f.get('name')}", profondeur + 1)
+                decision = self.suite(tel, cible, faits, profondeur + 1)
+        return decision                    # a built-in attack flow as target means "go back to attacking"
+
+    # --- the batches of attacks
+    def taille_lot(self, nuit, defaut):
+        """How many attacks make one run of the built-in attack flow (0 = no limit): its Repeat setting."""
+        f = self.flux("night-attack" if nuit else "home-attack")
+        rep = (f or {}).get("repeat", {})
+        mode = rep.get("mode", "bot_attacks") if f else "bot_attacks"
+        if mode == "once":
+            return 1
+        if mode == "count":
+            return max(1, int(rep.get("count", 1)))
+        if mode in ("forever", "until_fail"):
+            return 0
+        return defaut                      # follow the attack count of the Bot page
+
+    def apres_lot(self, tel, nuit):
+        """A batch of attacks is done: runs what follows. True = attack again, False = stop the bot."""
+        a = self.flux("night-attack" if nuit else "home-attack")
+        if a is None:
+            return False
+        self.dire(f"end: {a.get('name')} (attacks done)")
+        encore = self.suite(tel, a, {a["id"]}) == "resume" and not self.stop_demande
+        if encore:
+            self.dire("back to attacking")
+        return encore
 
     def ecran_inconnu(self, tel):
         """The screen is not recognised: runs the flows made for that. True if one of them ran."""

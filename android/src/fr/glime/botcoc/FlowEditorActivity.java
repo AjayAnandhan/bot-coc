@@ -331,7 +331,7 @@ public final class FlowEditorActivity extends Activity {
             afficher();
         }));
         if (r.optString("mode").equals("count")) {
-            c.addView(Ui.champ(this, "Number of times", String.valueOf(r.optInt("count", 1)), "1", Ui.NOMBRE,
+            c.addView(Ui.champ(this, f.optBoolean("builtin") ? "Number of attacks" : "Number of times", String.valueOf(r.optInt("count", 1)), "1", Ui.NOMBRE,
                     v -> ecrire(r, "count", FlowStore.clamp(entier(v, 1), 1, 9999))), haut(10));
         }
         List<String> lib = new ArrayList<>(), val = new ArrayList<>();
@@ -352,6 +352,13 @@ public final class FlowEditorActivity extends Activity {
                     ecrire(f, "onFinish", v);
                     afficher();
                 }), haut(10));
+        if (f.optBoolean("builtin")) {
+            TextView b = Ui.texte(this, 12, Ui.VIOLET_CLAIR, false);
+            b.setText("For this attack flow, \u201CRepeat\u201D is how many attacks make one run (\u201CFollow the attack count of the Bot page\u201D uses the number set on the Bot page). "
+                    + "When the run is done, the flows set to follow it start, then the flow chosen in \u201CWhen it is finished\u201D; "
+                    + "\u201CGo back to what the bot was doing\u201D starts another run of attacks, \u201CStop the bot\u201D ends it.");
+            c.addView(b, haut(10));
+        }
         bloc("Repeat and finish", c);
     }
 

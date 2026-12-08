@@ -50,6 +50,32 @@ final class FlowRuntime {
         }
     }
 
+    /** How many attacks make one run of the attack flow (its Repeat setting; 0 = no limit). */
+    static int batchSize(boolean night, int botPageCount) {
+        FlowRunner r = runner;
+        return r == null ? botPageCount : r.batchSize(night, botPageCount);
+    }
+
+    /** A batch of attacks is done: runs what follows. True = attack again, false = stop the bot. */
+    static boolean afterBatch(boolean night) {
+        FlowRunner r = runner;
+        if (r == null) return false;
+        try {
+            return r.afterBatch(night);
+        } catch (Arret a) {
+            throw a;
+        } catch (RuntimeException e) {
+            Journal.log("[flow] error: " + e);
+            return false;
+        }
+    }
+
+    /** A flow asked to stop the bot when it finished. */
+    static boolean stopRequested() {
+        FlowRunner r = runner;
+        return r != null && r.stopRequested();
+    }
+
     /** False when the Enabled switch of the attack flow of this village is off. */
     static boolean attackOn(boolean night) {
         FlowRunner r = runner;

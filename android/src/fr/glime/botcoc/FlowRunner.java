@@ -61,6 +61,7 @@ final class FlowRunner {
     private double lastRow = -1;          // y of the list row tapped last (to continue below it)
     private boolean saidIdle;
     private boolean forceAttack;
+    private boolean stopBot;                 // a flow finished with "stop the bot"
 
     FlowRunner(Env env, FlowStore store, boolean night) {
         this.env = env;
@@ -71,6 +72,8 @@ final class FlowRunner {
     void setNight(boolean night) { this.night = night; }
 
     void setForceAttack(boolean on) { forceAttack = on; }
+
+    boolean stopRequested() { return stopBot; }
 
     private void say(String s) { env.log("[flow] " + s); }
 
@@ -427,15 +430,75 @@ final class FlowRunner {
 
     private void runAndFollow(JSONObject f, String reason) {
         run(f, reason, 0);
+        java.util.Set<String> ran = new java.util.HashSet<>();
+        ran.add(f.optString("id"));
+        if (finish(f, ran, 0).equals("stop")) {
+            stopBot = true;
+            say("stopping the bot (flow \"" + f.optString("name") + "\" is set to stop when finished)");
+        }
+    }
+
+    // ------------------------------------------------------------------ what comes after a flow
+
+    static boolean isAttackFlow(JSONObject f) {
+        String id = f == null ? "" : f.optString("id");
+        return id.equals("home-attack") || id.equals("night-attack");
+    }
+
+    private JSONObject attackFlow(boolean night) { return store.flow(night ? "night-attack" : "home-attack"); }
+
+    /** Runs what follows a flow that has just ended: the flows set to follow it, then the flow named in
+     *  "When it is finished". Returns "resume" (go back to attacking) or "stop" (stop the bot).
+     *  `ran` keeps a flow from running twice when it is both a follower and the named flow. */
+    private String finish(JSONObject f, java.util.Set<String> ran, int depth) {
+        String fin = f.optString("onFinish", isAttackFlow(f) ? "stop" : "resume");
+        String decision = fin.equals("stop") ? "stop" : "resume";
+        if (depth >= 4) return decision;
         JSONArray flows = store.flows();
         for (int i = 0; i < flows.length(); i++) {
             JSONObject g = flows.optJSONObject(i);
             JSONObject t = g == null ? null : g.optJSONObject("trigger");
-            if (g != null && g.optBoolean("enabled", true) && t != null && t.optString("type").equals("after_flow")
-                    && t.optString("flow").equals(f.optString("id")) && villageOk(g)) {
-                run(g, "after " + f.optString("name"), 0);
-            }
+            if (g == null || t == null || !g.optBoolean("enabled", true) || !t.optString("type").equals("after_flow")
+                    || !t.optString("flow").equals(f.optString("id")) || !villageOk(g) || isAttackFlow(g) || !ran.add(g.optString("id"))) continue;
+            run(g, "after " + f.optString("name"), depth + 1);
+            if (finish(g, ran, depth + 1).equals("stop")) decision = "stop";
         }
+        if (fin.startsWith("flow:")) {
+            JSONObject target = store.flow(fin.substring(5));
+            if (target != null && !isAttackFlow(target) && ran.add(target.optString("id"))) {
+                run(target, "after " + f.optString("name"), depth + 1);
+                decision = finish(target, ran, depth + 1);
+            }                                       // a built-in attack flow as target means "go back to attacking"
+        }
+        return decision;
+    }
+
+    // ------------------------------------------------------------------ the batches of attacks
+
+    /** How many attacks make one run of the built-in attack flow (0 = no limit): its Repeat setting. */
+    int batchSize(boolean night, int botPageCount) {
+        JSONObject f = attackFlow(night);
+        JSONObject rep = f == null ? null : f.optJSONObject("repeat");
+        String mode = rep == null ? "bot_attacks" : rep.optString("mode", "bot_attacks");
+        switch (mode) {
+            case "once": return 1;
+            case "count": return Math.max(1, rep.optInt("count", 1));
+            case "forever":
+            case "until_fail": return 0;
+            default: return botPageCount;          // follow the attack count of the Bot page
+        }
+    }
+
+    /** A batch of attacks is done: runs what follows. True = attack again, false = stop the bot. */
+    boolean afterBatch(boolean night) {
+        JSONObject a = attackFlow(night);
+        if (a == null) return false;
+        say("end: " + a.optString("name") + " (attacks done)");
+        java.util.Set<String> ran = new java.util.HashSet<>();
+        ran.add(a.optString("id"));
+        boolean again = finish(a, ran, 0).equals("resume") && !stopBot;
+        if (again) say("back to attacking");
+        return again;
     }
 
     /** The screen is not recognised: runs the flows made for that (at most once a minute). True if one ran. */

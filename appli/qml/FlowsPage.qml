@@ -938,7 +938,7 @@ Item {
                     valeur: ed.f.repeat.mode
                     onChosen: v => { ed.f.repeat.mode = v; fm.touch() }
                 }
-                Row1 { visible: ed.f.repeat.mode === "count"; titre: "Number of times"; obj: ed.f.repeat; cle: "count"; genre: "int"; lo: 1; hi: 9999 }
+                Row1 { visible: ed.f.repeat.mode === "count"; titre: ed.f.builtin ? "Number of attacks" : "Number of times"; obj: ed.f.repeat; cle: "count"; genre: "int"; lo: 1; hi: 9999 }
                 Row2 {
                     titre: "When it is finished"
                     options: {
@@ -948,6 +948,11 @@ Item {
                     }
                     valeur: ed.f.onFinish
                     onChosen: v => { ed.f.onFinish = v; fm.touch() }
+                }
+                Cap {
+                    visible: ed.f.builtin
+                    color: page.violetClair
+                    text: "For this attack flow, \u201cRepeat\u201d is how many attacks make one run (\u201cFollow the attack count of the Bot page\u201d uses the number set on the Bot tab). When the run is done, the flows set to follow it start, then the flow chosen in \u201cWhen it is finished\u201d; \u201cGo back to what the bot was doing\u201d starts another run of attacks, \u201cStop the bot\u201d ends it."
                 }
             }
 

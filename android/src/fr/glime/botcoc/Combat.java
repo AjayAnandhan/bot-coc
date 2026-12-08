@@ -1173,7 +1173,8 @@ final class Combat {
     }
 
     /** `duree` : capitulation au bout de ce temps (0 : jamais ; toujours 0 en base des ouvriers). */
-    static void boucle(Tel tel, int maxAttaques, boolean debug, boolean nuit, double duree) {
+    /** Runs up to maxAttaques attacks (0 = until stopped). True when that number was reached. */
+    static boolean boucle(Tel tel, int maxAttaques, boolean debug, boolean nuit, double duree) {
         List<String> manquants = new ArrayList<>();
         for (String n : nuit ? new String[]{"nuit/combat"} : Config.OBLIGATOIRES) {
             if (!Gabarits.existe(n)) manquants.add("templates/" + n + ".png");
@@ -1209,6 +1210,10 @@ final class Combat {
                     Reparation.noterVersion(version);
                 }
                 FlowRuntime.afterAttack();          // Automations: a storage is full? every N minutes?
+                if (FlowRuntime.stopRequested()) {
+                    log("A flow asked to stop the bot.");
+                    break;
+                }
             } catch (Bloque e) {
                 echecs++;
                 Controle.bloque();
@@ -1247,6 +1252,7 @@ final class Combat {
         if (Config.debug && CaptureService.instance != null) log("  screen sharing: " + CaptureService.instance.bilan());
         log("Done: " + faites + " attack(s) finished."
                 + (Reparation.reappris.isEmpty() ? "" : " Buttons relearned automatically: " + String.join(", ", Reparation.reappris) + "."));
+        return maxAttaques != 0 && faites >= maxAttaques && !FlowRuntime.stopRequested();
     }
 
     // ── images de débogage ──

@@ -152,7 +152,12 @@ final class Controle {
             }
             double duree = nuit ? 0 : Config.duree;     // base des ouvriers : combat jusqu'au bout
             FlowRuntime.begin(tel, nuit);
-            Combat.boucle(tel, Config.attaques, Config.debug, nuit, duree);
+            while (true) {                           // a run of attacks, then what the attack flow says comes next
+                int lot = FlowRuntime.batchSize(nuit, Config.attaques);
+                total = lot;
+                boolean fini = Combat.boucle(tel, lot, Config.debug, nuit, duree);
+                if (!fini || !FlowRuntime.afterBatch(nuit)) break;
+            }
             fin = "Done: " + faites + " attack(s) finished.";
         } catch (Arret a) {
             Journal.log("Stop requested.");
