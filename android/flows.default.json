@@ -1,0 +1,540 @@
+{
+  "version": 2,
+  "flows": [
+    {
+      "id": "default-home",
+      "name": "Attack – Home Village",
+      "village": "principal",
+      "trigger": "loop",
+      "enabled": true,
+      "builtin": true,
+      "repeat": 0,
+      "steps": [
+        {
+          "id": "h1",
+          "name": "Open Attack!",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Attack! button (village)",
+              "slot": "combat",
+              "images": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "Attack (army screen)",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Attack button",
+              "slot": "attaquer",
+              "images": [
+                "attaquer"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h3",
+          "name": "Find a match",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Find a match button",
+              "slot": "trouver_partie",
+              "images": [
+                "trouver_partie"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h4",
+          "name": "Attack the village",
+          "action": "routine",
+          "routine": "attack_home",
+          "targets": [
+            {
+              "label": "End battle button",
+              "slot": "terminer_bataille",
+              "images": [
+                "terminer_bataille"
+              ]
+            },
+            {
+              "label": "Next village button",
+              "slot": "suivant",
+              "images": [
+                "suivant"
+              ]
+            },
+            {
+              "label": "Return home (while searching)",
+              "slot": "recherche_rentrer",
+              "images": [
+                "recherche_rentrer"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h5",
+          "name": "Return home",
+          "action": "tap",
+          "timeout": 3,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Return home button",
+              "slot": "rentrer_village",
+              "images": [
+                "rentrer_village"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default-night",
+      "name": "Attack – Builder Base",
+      "village": "ouvriers",
+      "trigger": "loop",
+      "enabled": true,
+      "builtin": true,
+      "repeat": 0,
+      "steps": [
+        {
+          "id": "n1",
+          "name": "Open Battle",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Battle button (Builder Base)",
+              "slot": "nuit/combat",
+              "images": [
+                "nuit/combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Find a match",
+          "action": "tap",
+          "timeout": 4,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Find button",
+              "slot": "nuit/trouver",
+              "images": [
+                "nuit/trouver"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Attack the base",
+          "action": "routine",
+          "routine": "attack_night",
+          "targets": []
+        },
+        {
+          "id": "n4",
+          "name": "Return home",
+          "action": "tap",
+          "timeout": 3,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Return home button",
+              "slot": "",
+              "images": [
+                "rentrer_village"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default-unknown",
+      "name": "Unknown screen recovery",
+      "village": "any",
+      "trigger": "unknown",
+      "enabled": true,
+      "builtin": true,
+      "steps": [
+        {
+          "id": "u1",
+          "name": "Tap OK / Close",
+          "action": "tap",
+          "timeout": 2,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "OK / Close buttons",
+              "slot": "popups",
+              "images": [
+                "popups/ok",
+                "popups/bonus_ok"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "u2",
+          "name": "Press Back",
+          "action": "back",
+          "wait": 2,
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "default-walls-build",
+      "name": "Wall upgrade (Build list)",
+      "village": "principal",
+      "trigger": "attacks",
+      "every": 3,
+      "mins": 30,
+      "enabled": true,
+      "builtin": false,
+      "steps": [
+        {
+          "id": "w1",
+          "name": "Open the Build list",
+          "action": "tap",
+          "nth": 1,
+          "thr": 85,
+          "timeout": 3,
+          "wait": 1.5,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Build button (village, bottom right)",
+              "slot": "",
+              "images": [
+                "flows/wall/build_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w2",
+          "name": "Scroll to the first Wall card and open it",
+          "action": "scroll",
+          "mode": "text",
+          "nth": 1,
+          "thr": 88,
+          "max": 25,
+          "dir": "down",
+          "ax": 84,
+          "ay": 62,
+          "dist": 45,
+          "tapIt": true,
+          "wait": 2,
+          "onFail": "w15",
+          "targets": [
+            {
+              "label": "Wall (name on the card)",
+              "slot": "",
+              "images": [
+                "flows/wall/wall_word_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "name": "Read how much gold you have",
+          "action": "read",
+          "var": "gold",
+          "thr": 85,
+          "timeout": 3,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Gold icon (top bar)",
+              "slot": "",
+              "images": [
+                "flows/wall/in_gold_r1296",
+                "flows/wall/in_gold_open_r1296"
+              ],
+              "side": "left",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w4",
+          "name": "Read how much elixir you have",
+          "action": "read",
+          "var": "elixir",
+          "thr": 85,
+          "timeout": 3,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Elixir icon (top bar)",
+              "slot": "",
+              "images": [
+                "flows/wall/in_elixir_r1296",
+                "flows/wall/in_elixir_open_r1296"
+              ],
+              "side": "left",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w5",
+          "name": "Open the gold upgrade (first Upgrade button)",
+          "action": "tap",
+          "nth": 1,
+          "thr": 85,
+          "timeout": 4,
+          "wait": 1.5,
+          "onFail": "w15",
+          "targets": [
+            {
+              "label": "Upgrade button",
+              "slot": "",
+              "images": [
+                "flows/wall/upgrade_btn_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w6",
+          "name": "Read the gold price on the dialog",
+          "action": "read",
+          "var": "cost",
+          "thr": 85,
+          "timeout": 4,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "CONFIRM button",
+              "slot": "",
+              "images": [
+                "flows/wall/confirm_r1296"
+              ],
+              "side": "below",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w7",
+          "name": "Enough gold?",
+          "action": "compare",
+          "var": "gold",
+          "varB": "cost",
+          "reserve": 0,
+          "yes": "w12",
+          "no": "next",
+          "targets": [],
+          "mode": "image"
+        },
+        {
+          "id": "w8",
+          "name": "Cancel the gold dialog (X)",
+          "action": "tap",
+          "nth": 2,
+          "thr": 85,
+          "timeout": 2,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Red X (the second one: the dialog)",
+              "slot": "",
+              "images": [
+                "flows/wall/list_close_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w9",
+          "name": "Open the elixir upgrade (second Upgrade button)",
+          "action": "tap",
+          "nth": 2,
+          "thr": 85,
+          "timeout": 4,
+          "wait": 1.5,
+          "onFail": "w15",
+          "targets": [
+            {
+              "label": "Upgrade button",
+              "slot": "",
+              "images": [
+                "flows/wall/upgrade_btn_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w10",
+          "name": "Read the elixir price on the dialog",
+          "action": "read",
+          "var": "cost",
+          "thr": 85,
+          "timeout": 4,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "CONFIRM button",
+              "slot": "",
+              "images": [
+                "flows/wall/confirm_r1296"
+              ],
+              "side": "below",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w11",
+          "name": "Enough elixir?",
+          "action": "compare",
+          "var": "elixir",
+          "varB": "cost",
+          "reserve": 0,
+          "yes": "w12",
+          "no": "w14",
+          "targets": [],
+          "mode": "image"
+        },
+        {
+          "id": "w12",
+          "name": "Confirm the upgrade",
+          "action": "tap",
+          "nth": 1,
+          "thr": 85,
+          "timeout": 3,
+          "wait": 2.5,
+          "onFail": "w15",
+          "targets": [
+            {
+              "label": "CONFIRM button",
+              "slot": "",
+              "images": [
+                "flows/wall/confirm_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w13",
+          "name": "Look for the next wall",
+          "action": "goto",
+          "yes": "w2",
+          "targets": [],
+          "mode": "image"
+        },
+        {
+          "id": "w14",
+          "name": "Cancel the elixir dialog (X)",
+          "action": "tap",
+          "nth": 2,
+          "thr": 85,
+          "timeout": 2,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Red X (the second one: the dialog)",
+              "slot": "",
+              "images": [
+                "flows/wall/list_close_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        },
+        {
+          "id": "w15",
+          "name": "Close the Build list (X)",
+          "action": "tap",
+          "nth": 1,
+          "thr": 90,
+          "timeout": 2,
+          "wait": 1,
+          "onFail": "skip",
+          "targets": [
+            {
+              "label": "Red X (the list, top right)",
+              "slot": "",
+              "images": [
+                "flows/wall/list_close_r1296"
+              ],
+              "side": "right",
+              "barImages": [],
+              "barSide": "left"
+            }
+          ],
+          "mode": "image"
+        }
+      ]
+    }
+  ]
+}

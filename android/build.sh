@@ -27,6 +27,8 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/assets/templates" "$OUT/lib/
 
 # modèles du bot du PC (templates/), sans les captures de débogage
 cp -r ../templates/. "$OUT/assets/templates/"
+# default flows (copied to flows.json on the first start, never in code)
+cp flows.default.json "$OUT/assets/flows.default.json"
 # ce que le bot du PC a réappris tout seul reste sur le PC (le téléphone tient le sien)
 rm -rf "$OUT/assets/templates/anciens" "$OUT/assets/templates/reparations.json"
 (cd "$OUT/assets/templates" && find . -type f -name '*.png' -o -type f -name '*.json' | sort > ../liste.txt)
