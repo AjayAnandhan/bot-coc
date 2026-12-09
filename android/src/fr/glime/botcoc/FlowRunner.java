@@ -30,7 +30,7 @@ final class FlowRunner {
         }
     }
 
-    private static final int MAX_PAS = 400;      // a flow that jumps back forever is cut here
+    private static final int MAX_PAS = 1500;      // a flow that jumps back forever is cut here
 
     /** What the step that just ran did, in words, for the log. Starts with SKIPPED or FAILED when
      *  the step did not do its job. (The bot runs on a single thread.) */
@@ -337,7 +337,7 @@ final class FlowRunner {
         }
         nombres.remove(nom);
         if (r == null) return echec(f, s, pasTrouve(s, t, "after " + fmt(s.timeout) + " s") + ", so '" + nom + "' was not read");
-        Long n = Chiffres.lireAutour(e, r.boite, t.side);
+        Long n = Chiffres.lireAutour(e, r.boite, t.side, s.strict ? 240 : Blancs.V_MIN);
         if (n == null) {
             boolean rouge = Chiffres.estRouge(e, r.boite, t.side);
             return echec(f, s, "found '" + nomCible(t) + "' but no number could be read " + t.side + " of it, so '" + nom + "' was not read"

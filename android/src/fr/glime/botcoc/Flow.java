@@ -120,6 +120,7 @@ final class Flow {
         String flow = "";           // run: id of the flow to run
         double secs = 2;            // wait: seconds
         long reserve = 0;           // check/compare: keep at least this much after paying
+        boolean strict = false;     // read: only pure-white digits count (numbers on the light pop-up panel)
         String var = "";            // read: name the number is stored under; compare: the number you have
         String varB = "";           // compare: the number it must reach (the cost)
         String routine = "attack_home";
@@ -165,6 +166,7 @@ final class Flow {
             o.put("var", var);
             o.put("varB", varB);
             o.put("routine", routine);
+            o.put("strict", strict);
             JSONArray a = new JSONArray();
             for (Target t : targets) a.put(t.toJson());
             o.put("targets", a);
@@ -199,6 +201,7 @@ final class Flow {
             s.secs = borne(o.optDouble("secs", 2), 0, 600);
             s.reserve = Math.max(0, Math.min(2_000_000_000L, Math.round(o.optDouble("reserve", 0))));
             s.routine = choix(o.optString("routine", "attack_home"), ROUTINES, "attack_home");
+            s.strict = o.optBoolean("strict", false);
             JSONArray a = o.optJSONArray("targets");
             if (a != null) for (int i = 0; i < a.length(); i++) s.targets.add(Target.fromJson(a.optJSONObject(i)));
             if (s.targets.isEmpty() && (s.action.equals("tap") || s.action.equals("scroll") || s.action.equals("read"))) s.targets.add(new Target());

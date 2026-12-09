@@ -492,9 +492,13 @@ final class Chiffres {
      *  `depuisDroite`: the number ends at the right edge of the strip (it sits left of an icon);
      *  otherwise it starts at the left edge. Only the run of digits touching that edge is read, so
      *  bright shapes of the village around it are ignored. */
-    static Long lireZone(Img roi, boolean depuisDroite) {
+    static Long lireZone(Img roi, boolean depuisDroite) { return lireZone(roi, depuisDroite, Blancs.V_MIN); }
+
+    /** Same, with the brightness a pixel needs to count as digit-white: a light panel (the resource
+     *  pop-up) is nearly as bright as the default limit, so it is read with a stricter one. */
+    static Long lireZone(Img roi, boolean depuisDroite, int vmin) {
         if (roi.vide() || roi.c < 3) return null;
-        byte[] blanc = Blancs.blancs(roi.p, roi.w, roi.h, Blancs.V_MIN, Blancs.S_MAX);
+        byte[] blanc = Blancs.blancs(roi.p, roi.w, roi.h, vmin, Blancs.S_MAX);
         int[] bd = Blancs.bande(Blancs.etiqueter(blanc, roi.w, roi.h));
         if (bd == null) return null;
         int hd = bd[1];
@@ -544,10 +548,12 @@ final class Chiffres {
     /** The number next to (or inside) a picture found on screen, `boite` = {x, y, w, h}, `cote` =
      *  right / left / inside / above / below; null if it cannot be read (the strip is saved in the
      *  debug folder when debug is on). */
-    static Long lireAutour(Ecran ecran, int[] boite, String cote) {
+    static Long lireAutour(Ecran ecran, int[] boite, String cote) { return lireAutour(ecran, boite, cote, Blancs.V_MIN); }
+
+    static Long lireAutour(Ecran ecran, int[] boite, String cote, int vmin) {
         Img roi = bande(ecran, boite, cote);
         if (roi.vide()) return null;
-        Long n = lireZone(roi, cote.equals("left"));
+        Long n = lireZone(roi, cote.equals("left"), vmin);
         if (n == null && Config.debug) Combat.sauver(roi, "flow_number");
         return n;
     }

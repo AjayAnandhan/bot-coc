@@ -11,7 +11,7 @@ the first time the app starts and loaded at every start after that. The app cont
 | Attack – Home Village | Repeat in a loop | the attack cycle; edit/pause/delete freely |
 | Attack – Builder Base | Repeat in a loop | same, for the Builder Base |
 | Unknown screen recovery | When the screen is unknown | taps OK/Close pop-ups, then Back |
-| Wall upgrade (Build list) | Every 3 attacks | complete: pictures, numbers and jumps already set (made from a screen recording) |
+| Wall upgrade when storage is full | After every attack | taps the gold and elixir bars, reads *Max* (capacity) and what you have; if either is full it upgrades walls, always keeping 50 000 gold |
 
 ## Starts
 Repeat in a loop · Every N attacks · Every N minutes · When a picture appears · When the screen is
@@ -78,3 +78,14 @@ What you will see, in order:
   stopped the bot; both say what was missing (picture, number, match count);
 * resource checks print the numbers: `Gold: you have 1,000,000 · cost 5,000,000 → not enough`;
 * `===== BOT STOPPED: <reason> · ran 12 min 31 s · 14 attack(s) done · 3 village(s) skipped · 1 block(s) =====`.
+
+
+## Storage-full check and wall upgrade (v3)
+* After every attack the flow taps the gold bar, reads the pop-up's **Max** and the amount you have, then the same for elixir.
+  Equal (have >= Max) means full, and the wall steps start. Otherwise the flow ends.
+* The pop-up sits on a light panel, so its number is read with `"strict": true` (only pure-white pixels count).
+* Wall upgrade: the list is scrolled back to the top, then wall cards #1 to #6 are tried in order; a card you cannot afford
+  is skipped and the next one is tried; after every upgrade it starts again from the top. Gold keeps a 50 000 reserve
+  (the *Compare* step before the gold CONFIRM; change `reserve` there).
+* Upgrading from an older flows.json removes the old "Wall upgrade (Build list)" flow and any picture-triggered flow named
+  like *storage* / *full*.

@@ -65,7 +65,7 @@ final class FlowStore {
     }
 
     /** Version of the flows file format and of the default flows: raised when a new default flow is added. */
-    static final int VERSION = 2;
+    static final int VERSION = 3;
 
     static int versionDe(String json) {
         try {
@@ -119,6 +119,19 @@ final class FlowStore {
             if (f.id.equals("default-walls") && f.manque() > 0) {
                 flows.remove(i);
                 Journal.log("Removed the empty first-version flow '" + f.name + "' (replaced by a complete one)");
+                change = true;
+            }
+        }
+        // version 3: the wall upgrade starts when the storage is full (not every N attacks) and tries every wall
+        // card; the old picture-triggered "full storage" flows are removed
+        for (int i = flows.size() - 1; i >= 0; i--) {
+            Flow f = flows.get(i);
+            String n = f.name.toLowerCase(java.util.Locale.ROOT);
+            boolean ancien = f.id.equals("default-walls-build")
+                    || (f.trigger.equals("image") && (n.contains("storage") || n.contains("full") || n.contains("plein")));
+            if (ancien) {
+                flows.remove(i);
+                Journal.log("Removed the old flow '" + f.name + "' (replaced by the storage-capacity check)");
                 change = true;
             }
         }
