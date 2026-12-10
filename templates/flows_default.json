@@ -1,0 +1,1722 @@
+{
+  "schema": 1,
+  "flows": [
+    {
+      "id": "home-attack",
+      "name": "Attack - Home village",
+      "note": "The built-in attack loop. Change a button image to match your game; the settings on the Bot page (loot, duration...) still apply.",
+      "builtin": true,
+      "enabled": true,
+      "village": "home",
+      "trigger": {
+        "type": "manual",
+        "flow": "",
+        "resources": [
+          "gold",
+          "elixir"
+        ],
+        "percent": 98,
+        "minutes": 30,
+        "seconds": 20
+      },
+      "repeat": {
+        "mode": "bot_attacks",
+        "count": 1
+      },
+      "pauseOthers": true,
+      "onFinish": "stop",
+      "maxMinutes": 0,
+      "cooldown": 0,
+      "steps": [
+        {
+          "id": "s1",
+          "name": "Open the attack menu",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "combat"
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "combat"
+        },
+        {
+          "id": "s2",
+          "name": "Find a match",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "trouver_partie"
+          },
+          "match": 0.65,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "trouver_partie"
+        },
+        {
+          "id": "s3",
+          "name": "Search for a village with enough loot",
+          "action": "builtin",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "suivant"
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "suivant",
+          "routine": "search_loot"
+        },
+        {
+          "id": "s4",
+          "name": "Deploy troops, heroes and siege machine",
+          "action": "builtin",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "routine": "deploy_troops"
+        },
+        {
+          "id": "s5",
+          "name": "Cast spells",
+          "action": "builtin",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "routine": "cast_spells"
+        },
+        {
+          "id": "s6",
+          "name": "Watch the battle and end it",
+          "action": "builtin",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "terminer_bataille"
+          },
+          "match": 0.8,
+          "timeout": 120,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "terminer_bataille",
+          "routine": "watch_battle"
+        },
+        {
+          "id": "s7",
+          "name": "Confirm surrender",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "confirmer"
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "next",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "confirmer"
+        },
+        {
+          "id": "s8",
+          "name": "Return home",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "rentrer_village"
+          },
+          "match": 0.8,
+          "timeout": 25,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "next",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "rentrer_village"
+        }
+      ]
+    },
+    {
+      "id": "night-attack",
+      "name": "Attack - Builder Base",
+      "note": "The built-in Builder Base attack loop (two stages, played to the end).",
+      "builtin": true,
+      "enabled": true,
+      "village": "builder",
+      "trigger": {
+        "type": "manual",
+        "flow": "",
+        "resources": [
+          "gold",
+          "elixir"
+        ],
+        "percent": 98,
+        "minutes": 30,
+        "seconds": 20
+      },
+      "repeat": {
+        "mode": "bot_attacks",
+        "count": 1
+      },
+      "pauseOthers": true,
+      "onFinish": "stop",
+      "maxMinutes": 0,
+      "cooldown": 0,
+      "steps": [
+        {
+          "id": "s1",
+          "name": "Open the Builder Base attack menu",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "nuit/combat"
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "nuit/combat"
+        },
+        {
+          "id": "s2",
+          "name": "Find a match",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "nuit/trouver"
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "nuit/trouver"
+        },
+        {
+          "id": "s3",
+          "name": "Deploy all around the enemy base",
+          "action": "builtin",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "routine": "deploy_troops"
+        },
+        {
+          "id": "s4",
+          "name": "Use abilities and play the battle to the end",
+          "action": "builtin",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 300,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "routine": "watch_battle"
+        },
+        {
+          "id": "s5",
+          "name": "Return home",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "nuit/rentrer"
+          },
+          "match": 0.8,
+          "timeout": 25,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "next",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "nuit/rentrer"
+        }
+      ]
+    },
+    {
+      "id": "wall-upgrade",
+      "name": "Wall upgrade",
+      "note": "After each attack, checks the exact available gold/elixir amount against the storage Max popup. Runs the wall-upgrade loop only when both gold and elixir exactly equal their storage capacities. Gold upgrades are skipped when the balance minus the displayed wall cost would fall below 50,000 gold.",
+      "builtin": false,
+      "enabled": true,
+      "village": "home",
+      "trigger": {
+        "type": "storage_full",
+        "flow": "",
+        "resources": [
+          "gold",
+          "elixir"
+        ],
+        "percent": 100,
+        "minutes": 30,
+        "seconds": 20
+      },
+      "repeat": {
+        "mode": "until_fail",
+        "count": 1
+      },
+      "pauseOthers": true,
+      "onFinish": "resume",
+      "maxMinutes": 30,
+      "cooldown": 0,
+      "steps": [
+        {
+          "id": "s1",
+          "name": "Is the Build list already open?",
+          "action": "if_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_list_title",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 1,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "step:s3",
+          "fail": "next",
+          "zone": [
+            68,
+            0,
+            100,
+            14
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s2",
+          "name": "Tap the Build button",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_build",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 8,
+          "retries": 2,
+          "waitAfter": 1200,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            55,
+            60,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s3",
+          "name": "Wait for the list",
+          "action": "wait_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_list_title",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            68,
+            0,
+            100,
+            14
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s4",
+          "name": "Scroll to the first wall row",
+          "action": "scroll_find",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_row_label",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 1300,
+          "ok": "next",
+          "fail": "step:s11",
+          "zone": [
+            68,
+            8,
+            100,
+            92
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 84,
+          "areaY": 55,
+          "scrollPct": 28,
+          "pick": "top",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "direction": "down",
+          "maxScrolls": 30,
+          "tapFound": true
+        },
+        {
+          "id": "s5",
+          "name": "Gold price white? (not red)",
+          "action": "check_amount",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_coin",
+            "srcH": 592
+          },
+          "match": 0.78,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "step:s6",
+          "fail": "step:s7",
+          "zone": [
+            18,
+            62,
+            64,
+            94
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "resource": "gold",
+          "method": "red_text"
+        },
+        {
+          "id": "s6",
+          "name": "Tap Upgrade (gold)",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_coin",
+            "srcH": 592
+          },
+          "match": 0.78,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 1000,
+          "ok": "step:s9",
+          "fail": "stop",
+          "zone": [
+            18,
+            62,
+            64,
+            94
+          ],
+          "offX": -2.5,
+          "offY": 2.4,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s7",
+          "name": "Elixir price white? (not red)",
+          "action": "check_amount",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_drop",
+            "srcH": 592
+          },
+          "match": 0.78,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "step:s8",
+          "fail": "step:s14",
+          "zone": [
+            18,
+            62,
+            64,
+            94
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "resource": "elixir",
+          "method": "red_text"
+        },
+        {
+          "id": "s8",
+          "name": "Tap Upgrade (elixir)",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_drop",
+            "srcH": 592
+          },
+          "match": 0.78,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 1000,
+          "ok": "step:s9",
+          "fail": "stop",
+          "zone": [
+            18,
+            62,
+            64,
+            94
+          ],
+          "offX": -2.5,
+          "offY": 2.4,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s9",
+          "name": "Confirm the upgrade",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_confirm",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 8,
+          "retries": 2,
+          "waitAfter": 1500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            40,
+            60,
+            92,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s10",
+          "name": "Wait for the upgrade to start",
+          "action": "wait",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "step:s13",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "seconds": 1.5
+        },
+        {
+          "id": "s11",
+          "name": "Nothing left to upgrade: close the list",
+          "action": "tap_image",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_list_close",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 3,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "next",
+          "zone": [
+            90,
+            0,
+            100,
+            12
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": ""
+        },
+        {
+          "id": "s12",
+          "name": "Finish (stop repeating)",
+          "action": "end",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "result": "done"
+        },
+        {
+          "id": "s13",
+          "name": "Upgrade done: run again",
+          "action": "end",
+          "enabled": true,
+          "image": {
+            "kind": "none",
+            "ref": ""
+          },
+          "match": 0.8,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 500,
+          "ok": "next",
+          "fail": "stop",
+          "zone": [
+            0,
+            0,
+            100,
+            100
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 50,
+          "areaY": 50,
+          "scrollPct": 30,
+          "pick": "best",
+          "affordableOnly": false,
+          "afterLast": false,
+          "textSpan": 5.2,
+          "key": "",
+          "result": "success"
+        },
+        {
+          "id": "s14",
+          "name": "Not enough for this row: try the next (cheaper) wall row",
+          "action": "scroll_find",
+          "enabled": true,
+          "image": {
+            "kind": "builtin",
+            "ref": "flows/wall_row_label",
+            "srcH": 592
+          },
+          "match": 0.85,
+          "timeout": 10,
+          "retries": 2,
+          "waitAfter": 1300,
+          "ok": "step:s5",
+          "fail": "step:s11",
+          "zone": [
+            68,
+            8,
+            100,
+            92
+          ],
+          "offX": 0,
+          "offY": 0,
+          "areaX": 84,
+          "areaY": 55,
+          "scrollPct": 28,
+          "pick": "top",
+          "affordableOnly": false,
+          "afterLast": true,
+          "textSpan": 5.2,
+          "key": "",
+          "direction": "down",
+          "maxScrolls": 30,
+          "tapFound": true
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "key": "blank",
+      "title": "Blank flow",
+      "hint": "One empty step, you fill in the rest.",
+      "flow": {
+        "id": "template-blank",
+        "name": "New flow",
+        "note": "",
+        "builtin": false,
+        "enabled": true,
+        "village": "any",
+        "trigger": {
+          "type": "manual",
+          "flow": "",
+          "resources": [
+            "gold",
+            "elixir"
+          ],
+          "percent": 98,
+          "minutes": 30,
+          "seconds": 20
+        },
+        "repeat": {
+          "mode": "once",
+          "count": 1
+        },
+        "pauseOthers": true,
+        "onFinish": "resume",
+        "maxMinutes": 0,
+        "cooldown": 0,
+        "steps": [
+          {
+            "id": "s1",
+            "name": "Step 1",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          }
+        ]
+      }
+    },
+    {
+      "key": "wall",
+      "title": "Wall upgrade",
+      "hint": "Open the Build list, upgrade a wall with gold or elixir, repeat.",
+      "flow": {
+        "id": "wall-upgrade",
+        "name": "Wall upgrade",
+        "note": "After each attack, checks the exact available gold/elixir amount against the storage Max popup. Runs the wall-upgrade loop only when both gold and elixir exactly equal their storage capacities. Gold upgrades are skipped when the balance minus the displayed wall cost would fall below 50,000 gold.",
+        "builtin": false,
+        "enabled": true,
+        "village": "home",
+        "trigger": {
+          "type": "storage_full",
+          "flow": "",
+          "resources": [
+            "gold",
+            "elixir"
+          ],
+          "percent": 100,
+          "minutes": 30,
+          "seconds": 20
+        },
+        "repeat": {
+          "mode": "until_fail",
+          "count": 1
+        },
+        "pauseOthers": true,
+        "onFinish": "resume",
+        "maxMinutes": 30,
+        "cooldown": 0,
+        "steps": [
+          {
+            "id": "s1",
+            "name": "Is the Build list already open?",
+            "action": "if_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_list_title",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 1,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "step:s3",
+            "fail": "next",
+            "zone": [
+              68,
+              0,
+              100,
+              14
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s2",
+            "name": "Tap the Build button",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_build",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 8,
+            "retries": 2,
+            "waitAfter": 1200,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              55,
+              60,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s3",
+            "name": "Wait for the list",
+            "action": "wait_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_list_title",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              68,
+              0,
+              100,
+              14
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s4",
+            "name": "Scroll to the first wall row",
+            "action": "scroll_find",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_row_label",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 1300,
+            "ok": "next",
+            "fail": "step:s11",
+            "zone": [
+              68,
+              8,
+              100,
+              92
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 84,
+            "areaY": 55,
+            "scrollPct": 28,
+            "pick": "top",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": "",
+            "direction": "down",
+            "maxScrolls": 30,
+            "tapFound": true
+          },
+          {
+            "id": "s5",
+            "name": "Gold price white? (not red)",
+            "action": "check_amount",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_coin",
+              "srcH": 592
+            },
+            "match": 0.78,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "step:s6",
+            "fail": "step:s7",
+            "zone": [
+              18,
+              62,
+              64,
+              94
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": "",
+            "resource": "gold",
+            "method": "red_text"
+          },
+          {
+            "id": "s6",
+            "name": "Tap Upgrade (gold)",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_coin",
+              "srcH": 592
+            },
+            "match": 0.78,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 1000,
+            "ok": "step:s9",
+            "fail": "stop",
+            "zone": [
+              18,
+              62,
+              64,
+              94
+            ],
+            "offX": -2.5,
+            "offY": 2.4,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s7",
+            "name": "Elixir price white? (not red)",
+            "action": "check_amount",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_drop",
+              "srcH": 592
+            },
+            "match": 0.78,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "step:s8",
+            "fail": "step:s14",
+            "zone": [
+              18,
+              62,
+              64,
+              94
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": "",
+            "resource": "elixir",
+            "method": "red_text"
+          },
+          {
+            "id": "s8",
+            "name": "Tap Upgrade (elixir)",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_drop",
+              "srcH": 592
+            },
+            "match": 0.78,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 1000,
+            "ok": "step:s9",
+            "fail": "stop",
+            "zone": [
+              18,
+              62,
+              64,
+              94
+            ],
+            "offX": -2.5,
+            "offY": 2.4,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s9",
+            "name": "Confirm the upgrade",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_confirm",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 8,
+            "retries": 2,
+            "waitAfter": 1500,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              40,
+              60,
+              92,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s10",
+            "name": "Wait for the upgrade to start",
+            "action": "wait",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "step:s13",
+            "fail": "stop",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": "",
+            "seconds": 1.5
+          },
+          {
+            "id": "s11",
+            "name": "Nothing left to upgrade: close the list",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_list_close",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 3,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "next",
+            "zone": [
+              90,
+              0,
+              100,
+              12
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s12",
+            "name": "Finish (stop repeating)",
+            "action": "end",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": "",
+            "result": "done"
+          },
+          {
+            "id": "s13",
+            "name": "Upgrade done: run again",
+            "action": "end",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": "",
+            "result": "success"
+          },
+          {
+            "id": "s14",
+            "name": "Not enough for this row: try the next (cheaper) wall row",
+            "action": "scroll_find",
+            "enabled": true,
+            "image": {
+              "kind": "builtin",
+              "ref": "flows/wall_row_label",
+              "srcH": 592
+            },
+            "match": 0.85,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 1300,
+            "ok": "step:s5",
+            "fail": "step:s11",
+            "zone": [
+              68,
+              8,
+              100,
+              92
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 84,
+            "areaY": 55,
+            "scrollPct": 28,
+            "pick": "top",
+            "affordableOnly": false,
+            "afterLast": true,
+            "textSpan": 5.2,
+            "key": "",
+            "direction": "down",
+            "maxScrolls": 30,
+            "tapFound": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "unknown",
+      "title": "Unknown screen handler",
+      "hint": "Look for specific buttons when the screen is not recognised.",
+      "flow": {
+        "id": "template-unknown",
+        "name": "Unknown screen handler",
+        "note": "When the bot no longer recognises the screen, look for these buttons in order. Replace the images with the buttons of your screens.",
+        "builtin": false,
+        "enabled": true,
+        "village": "any",
+        "trigger": {
+          "type": "unknown_screen",
+          "flow": "",
+          "resources": [
+            "gold",
+            "elixir"
+          ],
+          "percent": 98,
+          "minutes": 30,
+          "seconds": 20
+        },
+        "repeat": {
+          "mode": "once",
+          "count": 1
+        },
+        "pauseOthers": true,
+        "onFinish": "resume",
+        "maxMinutes": 5,
+        "cooldown": 0,
+        "steps": [
+          {
+            "id": "s1",
+            "name": "Tap the button of the first screen",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "next",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s2",
+            "name": "Wait for the next screen",
+            "action": "wait_image",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "next",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s3",
+            "name": "Tap the button of the next screen",
+            "action": "tap_image",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "next",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          },
+          {
+            "id": "s4",
+            "name": "Press Back as a last resort",
+            "action": "back",
+            "enabled": true,
+            "image": {
+              "kind": "none",
+              "ref": ""
+            },
+            "match": 0.8,
+            "timeout": 10,
+            "retries": 2,
+            "waitAfter": 500,
+            "ok": "next",
+            "fail": "stop",
+            "zone": [
+              0,
+              0,
+              100,
+              100
+            ],
+            "offX": 0,
+            "offY": 0,
+            "areaX": 50,
+            "areaY": 50,
+            "scrollPct": 30,
+            "pick": "best",
+            "affordableOnly": false,
+            "afterLast": false,
+            "textSpan": 5.2,
+            "key": ""
+          }
+        ]
+      }
+    }
+  ]
+}

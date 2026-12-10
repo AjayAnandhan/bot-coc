@@ -3233,6 +3233,9 @@ def detecter_village(tel, delai=30):
     return None
 
 
+FLUX = None          # flows of the Automations page (flux.py), set in main() when the app sends them
+
+
 def boucle(tel, max_attaques, debug, nuit=False, duree=None):
     if nuit:
         manquants = [f"templates/{n}.png" for n in OBLIGATOIRES_NUIT if template(n) is None]
@@ -3258,6 +3261,9 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
     retour_essaye = False
     while not max_attaques or faites < max_attaques:
         try:
+            if FLUX is not None and not FLUX.attaque_active(nuit):
+                FLUX.repos(tel)                # the attack flow is switched off on the Automations page
+                continue
             if nuit:
                 une_attaque_nuit(tel, faites + 1, debug, duree)
             else:
@@ -3268,6 +3274,11 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
             if version and version != verifiee:
                 verifiee = version
                 noter_reparations(jeu=version)
+            if FLUX is not None:
+                FLUX.apres_attaque(tel)        # a storage is full? every N minutes? -> the flow starts here
+                if FLUX.stop_demande:
+                    log("[flow] a flow asked to stop the bot")
+                    break
         except Bloque as e:
             echecs += 1
             chemin = sauver(e.ecran.img, "bloque") if e.ecran is not None else None
@@ -3279,6 +3290,8 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
                 continue
             if isinstance(tel, Telephone) and tel.jeu_devant():
                 chemin = ecran_inconnu(tel)
+                if chemin and FLUX is not None and FLUX.ecran_inconnu(tel):
+                    continue                   # a flow made for unknown screens ran: try the attack again
                 if chemin and not retour_essaye:
                     # une fenêtre que le bot ne connaît pas (nouveautés, offre…) : Retour la ferme ;
                     # au village il ouvre « Quitter ? », que le deuxième Retour referme
@@ -3304,6 +3317,7 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
             recuperer(tel, nuit)
     log(f"Fin : {faites} attaque(s) terminée(s)."
         + (f" Boutons réappris tout seul : {', '.join(reappris)}." if reappris else ""))
+    return bool(max_attaques) and faites >= max_attaques and not (FLUX is not None and FLUX.stop_demande)
 
 
 # ─── Base des ouvriers (--nuit) : la barre ───────────────────────────────────
@@ -4265,7 +4279,7 @@ def arret_demande(*_):
 
 
 def main():
-    global BUTIN_MIN_TOTAL, CAPITULER_SI_FIGE
+    global BUTIN_MIN_TOTAL, CAPITULER_SI_FIGE, FLUX
     # Ctrl+C, l'appli Bot CoC ou la fin de la session KDE : arrêt propre dans tous les cas, même
     # si le programme qui a lancé le bot ignorait Ctrl+C
     signal.signal(signal.SIGINT, arret_demande)
@@ -4289,6 +4303,8 @@ def main():
     p.add_argument("--image", help="utiliser une capture enregistrée au lieu du téléphone")
     p.add_argument("--vue", choices=["haut", "bas"], help="avec --image : la vue de cette capture (mode vues)")
     p.add_argument("--debug", action="store_true", help="enregistre l'analyse de chaque combat")
+    p.add_argument("--flux", metavar="BASE64", help="les flux de la page Automations (JSON en base64)")
+    p.add_argument("--flux-seul", metavar="ID", help="avec --flux : lance ce flux seul, puis s'arrête")
     a = p.parse_args()
     if a.mode == "capture" and not a.nom:
         p.error("indique le nom du template, par ex. : python bot_coc.py capture combat")
@@ -4333,13 +4349,38 @@ def main():
         else:
             tel.resolution_du_bot()
             tel.couper_son()
+            if a.flux:
+                try:
+                    import flux
+                    FLUX = flux.Flux(flux.decode_flux(a.flux), TEMPLATES, say=log, nuit=a.nuit)
+                except Exception as e:         # the attack loop must not depend on the flows
+                    log(f"[flow] flows not loaded: {e}")
+            if FLUX is not None:
+                FLUX.synchroniser_boutons()    # buttons edited on the built-in flows become the attack loop's buttons
+            if a.flux_seul in ("home-attack", "night-attack"):
+                # a built-in flow started by hand = the real attack loop of that village (Bot page settings)
+                a.nuit, a.auto = a.flux_seul == "night-attack", False
+                if FLUX is not None:
+                    FLUX.force_attaque = True
+                a.flux_seul = None
+            if a.flux_seul:
+                if FLUX is None:
+                    sys.exit("--flux-seul needs --flux")
+                FLUX.seul(tel, a.flux_seul)
+                return
             nuit = a.nuit
             if a.auto:
                 nuit = detecter_village(tel)
                 if nuit is None:
                     sys.exit("Village pas reconnu : ouvre le village principal ou la base des ouvriers, puis relance.")
                 log("Village détecté : " + ("base des ouvriers" if nuit else "village principal"))
-            boucle(tel, a.attaques, a.debug, nuit, None if nuit else a.duree)   # ouvriers : jusqu'au bout
+            if FLUX is not None:
+                FLUX.nuit = nuit
+            while True:                        # a run of attacks, then what the attack flow says comes next
+                lot = FLUX.taille_lot(nuit, a.attaques) if FLUX is not None else a.attaques
+                fini = boucle(tel, lot, a.debug, nuit, None if nuit else a.duree)   # ouvriers : jusqu'au bout
+                if not fini or FLUX is None or not FLUX.apres_lot(tel, nuit):
+                    break
     except KeyboardInterrupt:
         print()
         log("Arrêt demandé (Ctrl+C).")

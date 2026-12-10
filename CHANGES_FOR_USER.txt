@@ -1,0 +1,23 @@
+Bot CoC - source changes
+
+Changed full source files:
+- android/src/fr/glime/botcoc/Chiffres.java
+- android/src/fr/glime/botcoc/FlowRunner.java
+- android/src/fr/glime/botcoc/FlowEnv.java
+- android/src/fr/glime/botcoc/FlowVision.java
+- android/src/fr/glime/botcoc/FlowStore.java
+- android/src/fr/glime/botcoc/FlowEditorActivity.java
+- templates/flows_default.json
+
+Behavior changes:
+1. Storage-full detection now taps each selected gold/elixir HUD bar and compares the OCR-read current amount with the popup's Max value. It no longer uses the coloured bar-fill percentage.
+2. A storage trigger now uses AND logic: every selected resource must be exactly at capacity. For the default wall flow, both gold and elixir must be full; one full resource alone will not start wall upgrades.
+3. Each resource popup is dismissed after its Max value is read so the next resource can be checked independently.
+4. The wall automation is checked between every attack (storage trigger cooldown set to zero).
+5. Gold wall upgrades are blocked unless the OCR-read balance minus the displayed wall price leaves at least 50,000 gold.
+6. The attack loot filter also requires at least 50,000 gold, while respecting any stricter configured minimum.
+7. The wall-row scroll tracker adjusts the last-seen row position after a swipe so later rows are not incorrectly filtered out using a stale screen coordinate.
+
+Important validation note:
+- JSON parsing and source-level structural checks passed.
+- This environment does not have the Android SDK/OpenCV Android build dependencies, so an APK build and on-device OCR verification were not possible here. The HUD/popup OCR crop coordinates are based on the supplied 1600x716 screenshots and should be verified on the phone before leaving the bot unattended.

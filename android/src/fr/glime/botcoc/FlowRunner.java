@@ -1,455 +1,558 @@
 package fr.glime.botcoc;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
-/** Runs the steps of one flow: taps, scrolls, waits, resource checks, jumps. The attack itself
- *  (placing troops, spells, watching the battle) stays in Combat and Nuit and is started by a
- *  "routine" step. Every step writes one line to the log saying what it did, or why it was
- *  SKIPPED or FAILED. */
+/** Runs the flows built on the Automations page: steps with images, links between steps, repeats and
+ *  triggers (a storage is full, every N minutes, an unknown screen, another flow).
+ *
+ *  Everything the runner needs from the phone goes through {@link Env} (looking for an image, reading a
+ *  price, tapping, swiping...), so this class has no Android or OpenCV code and is tested on a plain JVM.
+ *  A stop request is an {@link Arret} thrown by {@code Env.sleep}/{@code find}: it is never caught here.
+ *  Every log line starts with "[flow]" so the Automations page can show them (last 100). */
 final class FlowRunner {
-    private FlowRunner() {}
+    /** What the phone offers. {@code find} takes a capture and remembers it: price/brightShare read it. */
+    interface Env {
+        /** Every place of the screen (inside zone, in %) that looks like the step's image: {x, y, w, h, score}, best first. */
+        List<double[]> find(JSONObject image, double[] zone, double match);
 
-    /** What a routine step needs to know. */
-    static final class Ctx {
-        final boolean nuit;
-        final int numero;
-        final boolean debug;
-        final double duree;
+        /** On the last capture: {white pixels, red pixels, red share or -1 when no text is there}. */
+        double[] price(int x0, int y0, int x1, int y1);
 
-        Ctx(boolean nuit, int numero, boolean debug, double duree) {
-            this.nuit = nuit;
-            this.numero = numero;
-            this.debug = debug;
-            this.duree = duree;
-        }
+        /** On the last capture: share of pixels brighter than level (0-100). */
+        double brightShare(int x0, int y0, int x1, int y1, int level);
+
+        /** Exact comparison of the current resource amount with its storage maximum. */
+        boolean storageFull(String resource);
+
+        /** Current resource balance, or -1 when the number cannot be read confidently. */
+        long resourceAmount(String resource);
+
+        /** Reads a numeric amount from the last captured screen region, or -1 if unreadable. */
+        long amount(int x0, int y0, int x1, int y1, double textHeight);
+
+        void tap(int x, int y);
+
+        /** Swipes and says whether the screen changed inside zone (in %). */
+        boolean swipe(double x1, double y1, double x2, double y2, int ms, double[] zone);
+
+        void back();
+
+        int[] size();
+
+        /** Waits; throws Arret when a stop is requested. */
+        void sleep(double seconds);
+
+        /** Seconds, never goes back. */
+        double now();
+
+        void log(String line);
     }
 
-    private static final int MAX_PAS = 1500;      // a flow that jumps back forever is cut here
+    static final int MAX_STEPS = 400;
+    static final double RED_SHARE_MAX = 0.50;      // white text ~0-35 % red pixels, red text 70-100 %
 
-    /** What the step that just ran did, in words, for the log. Starts with SKIPPED or FAILED when
-     *  the step did not do its job. (The bot runs on a single thread.) */
-    private static String note = null;
-    /** How many matches the last search saw (to say "only 2 on screen, #3 wanted"). */
-    private static int vusDernier = 0;
-    /** Numbers read by "read" steps, by name, for "compare" steps (cleared when a flow starts). */
-    private static final Map<String, Long> nombres = new HashMap<>();
-    /** Long side of the screen in pixels, so pictures cut from another screen size can be resized. */
-    private static int ecranLong = 0;
+    private final Env env;
+    private final FlowStore store;
+    private boolean night;
+    private final Map<String, Double> lastEnd = new HashMap<>();
+    private double lastUnknown = -1e9;
+    private boolean saidNone;
+    private double lastRow = -1;          // y of the list row tapped last (to continue below it)
+    private boolean saidIdle;
+    private boolean forceAttack;
+    private boolean stopBot;                 // a flow finished with "stop the bot"
 
-    static void log(String m) { Journal.log(m); }
-
-    private static void note(String n) { note = n; }
-
-    private static String fmt(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v); }
-
-    /** Where a jump leads, in words. */
-    static String vers(Flow f, String saut) {
-        if (saut == null || saut.equals("next")) return "continuing with the next step";
-        if (saut.equals("end")) return "ending this flow";
-        if (saut.equals("stop")) return "stopping the bot";
-        int j = f.indexOf(saut);
-        return j < 0 ? "continuing (the step to go to was deleted)" : "going to step " + (j + 1) + " '" + f.steps.get(j).name + "'";
+    FlowRunner(Env env, FlowStore store, boolean night) {
+        this.env = env;
+        this.store = store;
+        this.night = night;
     }
 
-    static void run(Tel tel, Flow f, Ctx ctx, int profondeur) {
-        if (profondeur > 3) {
-            log("Flow '" + f.name + "' NOT run: flows call each other more than 3 levels deep");
-            return;
-        }
-        if (profondeur == 0) {
-            int[] z = tel.taille();
-            ecranLong = Math.max(z[0], z[1]);
-            nombres.clear();
-            FlowEngine.adapterEcran(ecranLong);
-        }
-        int total = f.steps.size();
-        log("Flow '" + f.name + "' started (" + total + " step" + (total == 1 ? "" : "s") + ")");
-        int i = 0, pas = 0, faits = 0, sautes = 0;
-        String bilan = "finished";
-        try {
-            while (i >= 0 && i < total) {
-                Controle.verifier();
-                if (++pas > MAX_PAS) {
-                    bilan = "CUT after " + MAX_PAS + " steps (a jump that never ends?)";
-                    break;
-                }
-                Flow.Step s = f.steps.get(i);
-                note = null;
-                String saut = executer(tel, f, s, ctx, profondeur);
-                String n = note != null ? note : "done";
-                String nom = s.name.isEmpty() ? s.action : s.name;
-                log("  step " + (i + 1) + "/" + total + " '" + nom + "': " + n);
-                if (n.startsWith("SKIPPED")) sautes++;
-                else faits++;
-                if (saut == null || saut.equals("next")) {
-                    i++;
-                } else if (saut.equals("end")) {
-                    bilan = "ended at step " + (i + 1);
-                    break;
-                } else if (saut.equals("stop")) {
-                    log("Flow '" + f.name + "' STOPPED THE BOT at step " + (i + 1) + ": " + faits + " step(s) done, " + sautes + " skipped");
-                    throw new Combat.Fin("Stopped by the flow '" + f.name + "' (step " + (i + 1) + ").");
-                } else {
-                    int j = f.indexOf(saut);
-                    if (j < 0) {
-                        log("  the step to go to was deleted: continuing with the next step");
-                        i++;
-                    } else {
-                        i = j;
-                    }
-                }
-            }
-        } catch (RuntimeException e) {
-            if (!(e instanceof Combat.Fin)) {
-                log("Flow '" + f.name + "' INTERRUPTED at step " + (i + 1) + " (" + e.getMessage() + "): " + faits + " step(s) done, " + sautes + " skipped");
-            }
-            throw e;
-        }
-        log("Flow '" + f.name + "' " + bilan + ": " + faits + " step(s) done, " + sautes + " skipped");
-    }
+    void setNight(boolean night) { this.night = night; }
 
-    /** Returns "next" (or null), "end", "stop", or the id of the step to jump to. */
-    private static String executer(Tel tel, Flow f, Flow.Step s, Ctx ctx, int profondeur) {
-        switch (s.action) {
-            case "tap": return tap(tel, f, s);
-            case "scroll": return defiler(tel, f, s);
-            case "read": return lireNombre(tel, f, s);
-            case "compare": return comparer(f, s);
-            case "check": return verifier(tel, f, s);
-            case "wait":
-                tel.dormir(s.secs);
-                note("waited " + fmt(s.secs) + " s");
-                return "next";
-            case "swipe":
-                for (int k = 0; k < s.max; k++) {
-                    glisser(tel, s);
-                    tel.dormir(0.6);
-                }
-                tel.dormir(s.wait);
-                note("swiped " + s.dir + " " + s.max + " time(s)");
-                return "next";
-            case "back":
-                tel.retour();
-                tel.dormir(Math.max(0.5, s.wait));
-                note("pressed the Back key");
-                return "next";
-            case "goto":
-                note(vers(f, s.yes));
-                return s.yes;
-            case "run":
-                Flow autre = FlowEngine.trouver(s.flow);
-                if (autre == null) {
-                    note("SKIPPED – the flow to run was not found (deleted?)");
-                } else {
-                    run(tel, autre, ctx, profondeur + 1);
-                    note("ran flow '" + autre.name + "'");
-                }
-                return "next";
-            case "routine":
-                log("    starting the built-in " + (s.routine.equals("attack_night") ? "Builder Base" : "home village") + " attack");
-                if (s.routine.equals("attack_night")) Nuit.uneAttaque(tel, ctx.numero, ctx.debug, ctx.duree);
-                else Combat.uneAttaque(tel, ctx.numero, ctx.debug);
-                note("built-in attack finished");
-                return "next";
-            case "stop":
-                note("stopping the bot");
-                return "stop";
-            default:
-                note("SKIPPED – unknown action '" + s.action + "'");
-                return "next";
-        }
-    }
+    void setForceAttack(boolean on) { forceAttack = on; }
 
-    // ── looking at the screen ──
+    boolean stopRequested() { return stopBot; }
 
-    /** The picture names of a target, plus every pop-up picture for the "popups" button. */
-    static List<String> noms(Flow.Target t) {
-        Set<String> l = new LinkedHashSet<>(mapper(t.images));
-        if (t.slot.equals("popups")) l.addAll(Gabarits.popups());
-        return new ArrayList<>(l);
-    }
+    private void say(String s) { env.log("[flow] " + s); }
 
-    /** The pictures to look for on this screen (resized copies for pictures cut from another size). */
-    static List<String> mapper(List<String> images) {
-        List<String> l = new ArrayList<>();
-        for (String n : images) l.add(FlowStore.pourEcran(n, ecranLong));
-        return l;
-    }
+    // ------------------------------------------------------------------ running a flow
 
-    /** Several matches in reading order: top to bottom, and left to right on the same row. */
-    static List<Trouve> ordonner(List<Trouve> l) {
-        List<Trouve> par = new ArrayList<>(l);
-        par.sort(Comparator.comparingInt(t -> t.y));
-        List<Trouve> sortie = new ArrayList<>();
-        int i = 0;
-        while (i < par.size()) {
-            int y0 = par.get(i).y, h = Math.max(1, par.get(i).boite[3]);
-            List<Trouve> ligne = new ArrayList<>();
-            while (i < par.size() && Math.abs(par.get(i).y - y0) <= h * 0.6) ligne.add(par.get(i++));
-            ligne.sort(Comparator.comparingInt(t -> t.x));
-            sortie.addAll(ligne);
-        }
-        return sortie;
-    }
-
-    /** All matches of a target on this screen, in reading order, without the same place twice. */
-    private static List<Trouve> voir(Ecran e, Flow.Target t, double seuil, boolean couleur) {
-        List<Trouve> tous = new ArrayList<>();
-        for (String nom : noms(t)) {
-            for (Trouve c : Gabarits.toutes(e, nom, seuil, couleur)) {
-                boolean doublon = false;
-                for (Trouve d : tous) {
-                    if (Math.abs(d.x - c.x) < c.boite[2] / 2 && Math.abs(d.y - c.y) < c.boite[3] / 2) {
-                        doublon = true;
-                        break;
-                    }
-                }
-                if (!doublon) tous.add(c);
-            }
-        }
-        return ordonner(tous);
-    }
-
-    private static Trouve cherche(Ecran e, Flow.Step s, Flow.Target t) {
-        List<Trouve> l = voir(e, t, s.thr / 100.0, true);
-        vusDernier = l.size();
-        return l.size() >= s.nth ? l.get(s.nth - 1) : null;
-    }
-
-    /** Waits up to `delai` seconds for the target; null if it never showed. */
-    private static Trouve attendre(Tel tel, Flow.Step s, Flow.Target t, double delai) {
-        double fin = Tel.maintenant() + delai;
-        vusDernier = 0;
+    /** Runs one flow (with its repeat rule); returns "success", "fail" or "done". */
+    String run(JSONObject flow, String reason, int depth) {
+        String name = flow.optString("name", "?");
+        say("start: " + name + " (" + reason + ")");
+        double t0 = env.now();
+        JSONObject rep = flow.optJSONObject("repeat");
+        String mode = rep == null ? "once" : rep.optString("mode", "once");
+        int count = rep == null ? 1 : rep.optInt("count", 1);
+        double max = flow.optDouble("maxMinutes", 0) * 60;
+        int times = 0;
+        String res;
         while (true) {
-            Controle.verifier();
-            Trouve r = cherche(tel.capture(), s, t);
-            if (r != null) return r;
-            if (Tel.maintenant() >= fin) return null;
-            tel.dormir(0.4);
-        }
-    }
-
-    private static String nomCible(Flow.Target t) { return t.label.isEmpty() ? "picture" : t.label; }
-
-    /** The step could not do its job: says so in the log, then does what the step is set to do. */
-    private static String echec(Flow f, Flow.Step s, String raison) {
-        if (!Flow.FAILS.contains(s.onFail) && f.indexOf(s.onFail) >= 0) {
-            note("FAILED – " + raison + " → " + vers(f, s.onFail) + " (the step is set to go there)");
-            return s.onFail;
-        }
-        if (s.onFail.equals("end")) {
-            note("FAILED – " + raison + " → ending this flow (the step is set to end the flow)");
-            return "end";
-        }
-        if (s.onFail.equals("stop")) {
-            note("FAILED – " + raison + " → stopping the bot (the step is set to stop the bot)");
-            return "stop";
-        }
-        note("SKIPPED – " + raison + " (the step is set to skip)");
-        return "next";
-    }
-
-    private static String pasTrouve(Flow.Step s, Flow.Target t, String apres) {
-        String plus = vusDernier > 0 && vusDernier < s.nth
-                ? ": only " + vusDernier + " match(es) on screen but #" + s.nth + " was wanted"
-                : " (looked for " + noms(t).size() + " picture(s), match at least " + s.thr + " %)";
-        return "'" + nomCible(t) + "' not found " + apres + plus;
-    }
-
-    // ── actions ──
-
-    private static String tap(Tel tel, Flow f, Flow.Step s) {
-        Flow.Target t = s.targets.isEmpty() ? new Flow.Target() : s.targets.get(0);
-        if (noms(t).isEmpty()) return echec(f, s, "no picture set for '" + nomCible(t) + "' yet");
-        Trouve r = attendre(tel, s, t, s.timeout);
-        if (r == null) return echec(f, s, pasTrouve(s, t, "after " + fmt(s.timeout) + " s"));
-        tel.toucher(r.point());
-        tel.dormir(s.wait);
-        note("tapped '" + nomCible(t) + "' at (" + r.x + ", " + r.y + "), match " + Math.round(r.score * 100) + " %");
-        return "next";
-    }
-
-    private static void glisser(Tel tel, Flow.Step s) {
-        int[] z = tel.taille();
-        double cx = z[0] * s.ax / 100.0, cy = z[1] * s.ay / 100.0;
-        double dx = 0, dy = 0;
-        // "down" shows what is further down: the finger goes up
-        double d = (s.dist / 100.0) * (s.dir.equals("left") || s.dir.equals("right") ? z[0] : z[1]);
-        switch (s.dir) {
-            case "down": dy = -d; break;
-            case "up": dy = d; break;
-            case "right": dx = -d; break;
-            default: dx = d; break;
-        }
-        // slow, and held still at the end, so the list stops where the finger stops instead of flinging past the target
-        tel.glisser(cx - dx / 2, cy - dy / 2, cx + dx / 2, cy + dy / 2, 550, 250);
-    }
-
-    private static String defiler(Tel tel, Flow f, Flow.Step s) {
-        Flow.Target t = s.targets.isEmpty() ? new Flow.Target() : s.targets.get(0);
-        if (noms(t).isEmpty()) return echec(f, s, "no picture set for '" + nomCible(t) + "' yet");
-        vusDernier = 0;
-        for (int k = 0; k <= s.max; k++) {
-            Controle.verifier();
-            Trouve r = cherche(tel.capture(), s, t);
-            if (r != null) {
-                String vu = "found '" + nomCible(t) + "' after " + k + " scroll(s)";
-                if (s.tapIt) {
-                    tel.toucher(r.point());
-                    tel.dormir(s.wait);
-                    note(vu + ", tapped it at (" + r.x + ", " + r.y + "), match " + Math.round(r.score * 100) + " %");
-                } else {
-                    note(vu);
-                }
-                return "next";
-            }
-            if (k < s.max) {
-                glisser(tel, s);
-                tel.dormir(0.7);
+            res = once(flow, depth, t0, max);
+            times++;
+            if (!res.equals("success") || mode.equals("once") || mode.equals("bot_attacks")) break;
+            if (mode.equals("count") && times >= count) break;
+            if (max > 0 && env.now() - t0 > max) {
+                say("time limit reached (" + flow.optInt("maxMinutes") + " min)");
+                break;
             }
         }
-        return echec(f, s, pasTrouve(s, t, "after " + s.max + " scroll(s)"));
+        lastEnd.put(flow.optString("id"), env.now());
+        say(String.format(Locale.US, "end: %s: %s after %d run(s), %.0f s", name, res, times, env.now() - t0));
+        return res;
     }
 
-    private static String nomNombre(String n) { return n.isEmpty() ? "number" : n; }
-
-    /** Finds the picture, reads the number beside it, and keeps it under the step's name. */
-    private static String lireNombre(Tel tel, Flow f, Flow.Step s) {
-        Flow.Target t = s.targets.isEmpty() ? new Flow.Target() : s.targets.get(0);
-        String nom = nomNombre(s.var);
-        if (noms(t).isEmpty()) return echec(f, s, "no picture set for '" + nomCible(t) + "' yet");
-        double fin = Tel.maintenant() + s.timeout;
-        vusDernier = 0;
-        Ecran e;
-        Trouve r;
-        while (true) {
-            Controle.verifier();
-            e = tel.capture();
-            r = cherche(e, s, t);
-            if (r != null || Tel.maintenant() >= fin) break;
-            tel.dormir(0.4);
-        }
-        nombres.remove(nom);
-        if (r == null) return echec(f, s, pasTrouve(s, t, "after " + fmt(s.timeout) + " s") + ", so '" + nom + "' was not read");
-        Long n = Chiffres.lireAutour(e, r.boite, t.side, s.strict ? 240 : Blancs.V_MIN);
-        if (n == null) {
-            boolean rouge = Chiffres.estRouge(e, r.boite, t.side);
-            return echec(f, s, "found '" + nomCible(t) + "' but no number could be read " + t.side + " of it, so '" + nom + "' was not read"
-                    + (rouge ? " (it is written in red: the game shows a price you cannot pay that way)" : ""));
-        }
-        nombres.put(nom, n);
-        note("read " + nom + " = " + Chiffres.espaces(n) + " (" + t.side + " of '" + nomCible(t) + "')");
-        return "next";
-    }
-
-    /** "yes" if the first number, less the reserve, reaches the second. A number that was not read counts as "no". */
-    private static String comparer(Flow f, Flow.Step s) {
-        String a = nomNombre(s.var), b = nomNombre(s.varB);
-        Long va = nombres.get(a), vb = nombres.get(b);
-        if (va == null || vb == null) {
-            note("cannot compare: '" + (va == null ? a : b) + "' was not read → " + vers(f, s.no));
-            return s.no;
-        }
-        boolean ok = va - s.reserve >= vb;
-        note(a + " " + Chiffres.espaces(va) + (s.reserve > 0 ? " (keeping " + Chiffres.espaces(s.reserve) + ")" : "") + " vs " + b + " " + Chiffres.espaces(vb)
-                + " → " + (ok ? "enough" : "not enough") + " → " + vers(f, ok ? s.yes : s.no));
-        return ok ? s.yes : s.no;
-    }
-
-    /** What was read for one pay option. */
-    private static final class Lecture {
-        final Flow.Target option;
-        Trouve bouton;       // the pay button on screen, null if not there
-        Long cout;           // the cost written on it
-        Long dispo;          // what you have, read next to the resource icon of the top bar
-
-        Lecture(Flow.Target option) { this.option = option; }
-
-        boolean assez(long reserve) { return bouton != null && cout != null && dispo != null && dispo - reserve >= cout; }
-    }
-
-    private static Trouve meilleur(Ecran e, List<String> images, double seuil) {
-        Trouve m = null;
-        for (String nom : images) {
-            for (Trouve c : Gabarits.toutes(e, nom, seuil, false)) if (m == null || c.score > m.score) m = c;
-        }
-        return m;
-    }
-
-    private static List<Lecture> lire(Ecran e, Flow.Step s) {
-        double seuil = s.thr / 100.0;
-        List<Lecture> l = new ArrayList<>();
-        for (Flow.Target t : s.targets) {
-            if (!t.pret()) continue;
-            Lecture r = new Lecture(t);
-            r.bouton = meilleur(e, mapper(t.images), seuil);
-            if (r.bouton != null) {
-                r.cout = Chiffres.lireAutour(e, r.bouton.boite, t.side);
-                Trouve barre = meilleur(e, mapper(t.barImages), seuil);
-                if (barre != null) r.dispo = Chiffres.lireAutour(e, barre.boite, t.barSide);
-            }
-            l.add(r);
-        }
-        return l;
-    }
-
-    /** Reads the cost on each pay button and what you have of that resource; pays with the first
-     *  resource you can afford. A number that cannot be read counts as "cannot afford". */
-    private static String verifier(Tel tel, Flow f, Flow.Step s) {
-        double fin = Tel.maintenant() + s.timeout;
-        List<Lecture> lectures = new ArrayList<>();
-        boolean deuxieme = false;
-        while (true) {
-            Controle.verifier();
-            lectures = lire(tel.capture(), s);
-            boolean vu = false;
-            for (Lecture r : lectures) if (r.bouton != null) vu = true;
-            if (vu && !deuxieme) {          // the window may still be sliding in: read a second time
-                deuxieme = true;
-                tel.dormir(0.5);
+    private String once(JSONObject flow, int depth, double t0, double max) {
+        JSONArray steps = flow.optJSONArray("steps");
+        int n = steps == null ? 0 : steps.length();
+        lastRow = -1;
+        Map<String, Integer> index = new HashMap<>();
+        for (int i = 0; i < n; i++) index.put(steps.optJSONObject(i).optString("id"), i);
+        int i = 0, done = 0;
+        while (i < n) {
+            JSONObject s = steps.optJSONObject(i);
+            if (s == null || !s.optBoolean("enabled", true)) {
+                i++;
                 continue;
             }
-            if (vu || Tel.maintenant() >= fin) break;
-            tel.dormir(0.4);
-        }
-        Lecture choisie = null;
-        for (Lecture r : lectures) {
-            String nom = r.option.label.isEmpty() ? "option" : r.option.label;
-            if (r.bouton == null) {
-                log("    " + nom + ": its pay button is not on screen");
-            } else if (r.cout == null) {
-                log("    " + nom + ": cannot read the cost (check the button picture and the “cost number is” side)");
-            } else if (r.dispo == null) {
-                log("    " + nom + ": cost " + Chiffres.espaces(r.cout) + ", but cannot read what you have (is the top bar visible, and its picture right?)");
+            if (++done > MAX_STEPS) {
+                say("too many steps in one run (a loop?): stopped");
+                return "fail";
+            }
+            if (max > 0 && env.now() - t0 > max) {
+                say("time limit reached (" + flow.optInt("maxMinutes") + " min)");
+                return "fail";
+            }
+            String[] end = new String[1];
+            boolean ok = step(flow, s, i, n, depth, end);
+            if (end[0] != null) return end[0];
+            env.sleep(Math.max(0, s.optInt("waitAfter", 0)) / 1000.0);
+            String target = ok ? s.optString("ok", "next") : s.optString("fail", "stop");
+            if (target.equals("next")) {
+                i++;
+            } else if (target.equals("stop")) {
+                return ok ? "success" : "fail";
+            } else if (target.startsWith("step:") && index.containsKey(target.substring(5))) {
+                i = index.get(target.substring(5));
+            } else if (target.startsWith("flow:")) {
+                JSONObject other = store.flow(target.substring(5));
+                if (other != null && depth < 4) run(other, "from " + flow.optString("name"), depth + 1);
+                i++;
             } else {
-                boolean ok = r.assez(s.reserve);
-                log("    " + nom + ": you have " + Chiffres.espaces(r.dispo) + " · cost " + Chiffres.espaces(r.cout)
-                        + (s.reserve > 0 ? " · keep " + Chiffres.espaces(s.reserve) : "") + (ok ? " → can upgrade" : " → not enough"));
-                if (ok && choisie == null) choisie = r;
+                i++;
             }
         }
-        if (lectures.isEmpty()) {
-            note("SKIPPED – no pay option has both its pictures yet (button + top-bar icon), so nothing was checked → " + vers(f, s.no));
-            return s.no;
+        return "success";
+    }
+
+    /** Does one step: its outcome, or fills end[0] for an "end" step. A stop request goes through. */
+    private boolean step(JSONObject flow, JSONObject s, int i, int n, int depth, String[] end) {
+        String a = s.optString("action");
+        String head = flow.optString("name") + " " + (i + 1) + "/" + n + " \"" + s.optString("name") + "\"";
+        try {
+            switch (a) {
+                case "tap_image": {
+                    double[] h = pick(waitFor(s), s.optString("pick", "best"));
+                    if (h == null) {
+                        say(head + ": image not found");
+                        return false;
+                    }
+                    int x = (int) Math.round(h[0] + h[2] / 2 + s.optDouble("offX", 0) * h[2]);
+                    int y = (int) Math.round(h[1] + h[3] / 2 + s.optDouble("offY", 0) * h[2]);
+                    env.tap(x, y);
+                    say(String.format(Locale.US, "%s: tapped (%d, %d) score %.2f", head, x, y, h[4]));
+                    return true;
+                }
+                case "wait_image":
+                case "if_image": {
+                    boolean found = !waitFor(s).isEmpty();
+                    say(head + ": image " + (found ? "found" : "not found"));
+                    return found;
+                }
+                case "scroll_find":
+                    return scroll(s, head);
+                case "check_amount":
+                    return check(s, head);
+                case "tap_point": {
+                    int[] sz = env.size();
+                    int x = sz[0] * s.optInt("x", 50) / 100, y = sz[1] * s.optInt("y", 50) / 100;
+                    env.tap(x, y);
+                    say(head + ": tapped (" + x + ", " + y + ")");
+                    return true;
+                }
+                case "swipe": {
+                    int[] sz = env.size();
+                    env.swipe(sz[0] * s.optInt("x", 50) / 100.0, sz[1] * s.optInt("y", 50) / 100.0,
+                            sz[0] * s.optInt("x2", 50) / 100.0, sz[1] * s.optInt("y2", 30) / 100.0, s.optInt("swipeMs", 400), zone(s));
+                    say(head + ": swiped");
+                    return true;
+                }
+                case "wait":
+                    env.sleep(s.optDouble("seconds", 1));
+                    say(head + ": waited " + s.optDouble("seconds", 1) + " s");
+                    return true;
+                case "back":
+                    env.back();
+                    say(head + ": Back key");
+                    return true;
+                case "run_flow": {
+                    JSONObject other = store.flow(s.optString("flow"));
+                    if (other == null || depth >= 4) {
+                        say(head + ": no flow to run");
+                        return false;
+                    }
+                    String r = run(other, "from " + flow.optString("name"), depth + 1);
+                    return r.equals("success") || r.equals("done");
+                }
+                case "builtin":
+                    say(head + ": built-in routine, only available in the attack loop (skipped)");
+                    return true;
+                case "end": {
+                    String r = s.optString("result", "success");
+                    say(head + ": finished (" + r + ")");
+                    end[0] = r;
+                    return true;
+                }
+                default:
+                    say(head + ": unknown action " + a);
+                    return false;
+            }
+        } catch (Arret stop) {
+            throw stop;
+        } catch (RuntimeException e) {          // a bad step must not stop the whole bot
+            say(head + ": error " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            return false;
         }
-        if (choisie == null) {
-            note("can afford nothing → " + vers(f, s.no));
-            return s.no;
+    }
+
+    // ------------------------------------------------------------------ the steps that look at the screen
+
+    private static double[] zone(JSONObject s) {
+        JSONArray z = s.optJSONArray("zone");
+        double[] r = {0, 0, 100, 100};
+        for (int i = 0; z != null && i < 4 && i < z.length(); i++) r[i] = z.optDouble(i, r[i]);
+        return r;
+    }
+
+    private List<double[]> look(JSONObject s) {
+        return env.find(s.optJSONObject("image"), zone(s), s.optDouble("match", 0.8));
+    }
+
+    /** Looks for the step's image for up to `timeout` seconds (once at least). */
+    private List<double[]> waitFor(JSONObject s) {
+        double end = env.now() + s.optDouble("timeout", 10);
+        while (true) {
+            List<double[]> hits = look(s);
+            if (!hits.isEmpty() || env.now() >= end) return hits;
+            env.sleep(0.35);
         }
-        String nomChoisi = choisie.option.label.isEmpty() ? "option" : choisie.option.label;
-        if (s.tapIt) {
-            tel.toucher(choisie.bouton.point());
-            tel.dormir(s.wait);
-            note("can afford " + nomChoisi + ": tapped its button at (" + choisie.bouton.x + ", " + choisie.bouton.y + ") → " + vers(f, s.yes));
-        } else {
-            note("can afford " + nomChoisi + " (not tapped: the step is set not to) → " + vers(f, s.yes));
+    }
+
+    static double[] pick(List<double[]> hits, String how) {
+        double[] best = null;
+        for (double[] h : hits) {
+            if (best == null) {
+                best = h;
+                continue;
+            }
+            boolean better;
+            switch (how) {
+                case "top": better = h[1] < best[1] || (h[1] == best[1] && h[4] > best[4]); break;
+                case "bottom": better = h[1] > best[1] || (h[1] == best[1] && h[4] > best[4]); break;
+                case "left": better = h[0] < best[0] || (h[0] == best[0] && h[4] > best[4]); break;
+                case "right": better = h[0] > best[0] || (h[0] == best[0] && h[4] > best[4]); break;
+                default: better = h[4] > best[4];
+            }
+            if (better) best = h;
         }
-        return s.yes;
+        return best;
+    }
+
+    /** The cost text of a list row sits right of / under the row label. */
+    private double[] rowPrice(double[] h) {
+        return env.price((int) (h[0] + 0.9 * h[2]), (int) (h[1] + 0.95 * h[3]), (int) (h[0] + 6.0 * h[2]), (int) (h[1] + 2.15 * h[3]));
+    }
+
+    private boolean scroll(JSONObject s, String head) {
+        JSONObject im = s.optJSONObject("image");
+        if (im == null || im.optString("kind").equals("none")) {
+            say(head + ": no image");
+            return false;
+        }
+        int[] sz = env.size();
+        String dir = s.optString("direction", "down");
+        double len = s.optDouble("scrollPct", 30) / 100.0;
+        double ax = s.optDouble("areaX", 50) / 100.0, ay = s.optDouble("areaY", 50) / 100.0;
+        int max = s.optInt("maxScrolls", 12);
+        double[] zone = zone(s);
+        saidNone = false;
+        double[] h = seek(s, head);
+        int n = 0;
+        for (int way = 0; way < 2 && h == null; way++) {          // first the chosen way, then back the other way
+            boolean toEnd = way == 0;
+            while (h == null && n < max * 2) {
+                n++;
+                double x1 = sz[0] * ax, x2 = x1, y1 = sz[1] * ay, y2 = y1;
+                if (dir.equals("down") || dir.equals("up")) {
+                    int sgn = (dir.equals("down")) == toEnd ? 1 : -1;
+                    y1 = sz[1] * (ay + sgn * len / 2);
+                    y2 = sz[1] * (ay - sgn * len / 2);
+                } else {
+                    int sgn = (dir.equals("right")) == toEnd ? 1 : -1;
+                    x1 = sz[0] * (ax + sgn * len / 2);
+                    x2 = sz[0] * (ax - sgn * len / 2);
+                }
+                if (!env.swipe(x1, y1, x2, y2, 450, zone)) break;   // the list does not move any more: end reached
+                // The row we already tested moves with the scrolling list. Keep its
+                // new screen Y; otherwise afterLast compares against its old screen
+                // coordinate and can skip every row after the first swipe.
+                if (s.optBoolean("afterLast") && lastRow >= 0 && (dir.equals("down") || dir.equals("up"))) {
+                    lastRow += (y2 - y1);
+                }
+                h = seek(s, head);
+            }
+        }
+        if (h == null) {
+            say(head + ": not found after " + n + " scroll(s)");
+            return false;
+        }
+        say(String.format(Locale.US, "%s: found after %d scroll(s) at (%d, %d) score %.2f", head, n,
+                (int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2), h[4]));
+        lastRow = h[1] + h[3] / 2;
+        if (s.optBoolean("tapFound")) {
+            env.tap((int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2));
+            say(head + ": tapped it");
+        }
+        return true;
+    }
+
+    /** One look at the screen for a scroll step: the chosen match, skipping rows whose price is red when asked. */
+    private double[] seek(JSONObject s, String head) {
+        List<double[]> hits = look(s);
+        if (s.optBoolean("affordableOnly")) {
+            List<double[]> good = new ArrayList<>();
+            for (double[] h : hits) {
+                double share = rowPrice(h)[2];
+                if (share >= 0 && share <= RED_SHARE_MAX) good.add(h);
+            }
+            if (!hits.isEmpty() && good.isEmpty() && !saidNone) {
+                say(head + ": " + hits.size() + " row(s) seen, none affordable");
+                saidNone = true;
+            }
+            hits = good;
+        }
+        if (s.optBoolean("afterLast") && lastRow >= 0) {            // only the rows below the one tried before
+            List<double[]> below = new ArrayList<>();
+            for (double[] h : hits) if (h[1] + h[3] / 2 > lastRow + 0.4 * h[3]) below.add(h);
+            hits = below;
+        }
+        return pick(hits, s.optString("pick", "best"));
+    }
+
+    private boolean check(JSONObject s, String head) {
+        double[] h = pick(waitFor(s), s.optString("pick", "best"));
+        String name = s.optString("resource", "gold");
+        if (h == null) {
+            say(head + ": image not found, taken as not enough");
+            return false;
+        }
+        int x0 = (int) (h[0] - s.optDouble("textSpan", 5.2) * h[2]), y0 = (int) h[1], x1 = (int) h[0], y1 = (int) (h[1] + h[3]);
+        if (s.optString("method").equals("brightness")) {
+            double part = env.brightShare(x0, y0, x1, y1, s.optInt("brightness", 55));
+            boolean ok = part >= 0.03;
+            say(String.format(Locale.US, "%s: %s brightness %.1f%% -> %s", head, name, part * 100, ok ? "enough" : "not enough"));
+            return ok;
+        }
+        double[] p = env.price(x0, y0, x1, y1);
+        if (p[2] < 0) {
+            say(head + ": " + name + " price not readable, taken as not enough");
+            return false;
+        }
+        boolean ok = p[2] <= RED_SHARE_MAX;
+        if (ok && name.equals("gold")) {
+            long cost = env.amount(x0, y0, x1, y1, env.size()[1] * 0.032);
+            long balance = env.resourceAmount("gold");
+            if (balance < 0 || cost < 0 || balance - cost < 50_000L) {
+                say(head + ": gold upgrade blocked to preserve 50,000 gold for base searching"
+                        + " (balance=" + balance + ", cost=" + cost + ")");
+                ok = false;
+            }
+        }
+        say(String.format(Locale.US, "%s: %s price %s (%.0f%% red, %d white / %d red px) -> %s", head, name, ok ? "white" : "red", p[2] * 100,
+                (int) p[0], (int) p[1], ok ? "enough" : "not enough"));
+        return ok;
+    }
+
+    // ------------------------------------------------------------------ attack on/off
+
+    /** The Enabled switch of the two built-in attack flows: off means the bot does not attack. */
+    boolean attackOn(boolean night) {
+        if (forceAttack) return true;
+        JSONObject f = store.flow(night ? "night-attack" : "home-attack");
+        return f == null || f.optBoolean("enabled", true);
+    }
+
+    /** The attack flow is off: only the automations run (the triggers are checked every 10 s). */
+    void idle() {
+        if (!saidIdle) {
+            say("attack flow is switched off: only the automations run");
+            saidIdle = true;
+        }
+        afterAttack();
+        env.sleep(10);
+    }
+
+    // ------------------------------------------------------------------ triggers
+
+    private boolean villageOk(JSONObject f) {
+        String v = f.optString("village", "any");
+        return v.equals("any") || v.equals("builder") == night;
+    }
+
+    /** Called between two attacks, in the village: starts the flows whose trigger is true. */
+    void afterAttack() {
+        double now = env.now();
+        JSONArray flows = store.flows();
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; i < flows.length(); i++) if (flows.optJSONObject(i) != null) list.add(flows.optJSONObject(i));
+        for (JSONObject f : list) {
+            if (!f.optBoolean("enabled", true) || !villageOk(f)) continue;
+            JSONObject t = f.optJSONObject("trigger");
+            String kind = t == null ? "" : t.optString("type");
+            if (!kind.equals("storage_full") && !kind.equals("interval")) continue;
+            double wait = kind.equals("storage_full") ? f.optDouble("cooldown", 0) * 60 : Math.max(60, t.optDouble("minutes", 30) * 60);
+            Double last = lastEnd.get(f.optString("id"));
+            if (last != null && now - last < wait) continue;
+            String reason = null;
+            if (kind.equals("storage_full")) {
+                JSONArray res = t.optJSONArray("resources");
+                // A storage trigger is an AND condition: every selected resource must
+                // exactly match its own storage maximum. Do not stop after the first
+                // full resource, because the other selected resources must be checked too.
+                boolean allFull = res != null && res.length() > 0;
+                List<String> checked = new ArrayList<>();
+                for (int i = 0; res != null && i < res.length(); i++) {
+                    String r = res.optString(i);
+                    boolean full = env.storageFull(r);
+                    checked.add(r);
+                    say(r + " storage exact amount/capacity comparison -> " + (full ? "FULL" : "not full"));
+                    if (!full) allFull = false;
+                }
+                if (allFull) reason = String.join(" and ", checked) + " storages full";
+                else if (!checked.isEmpty()) say("storage trigger not met: all selected resources must be full");
+            } else {
+                reason = "every " + t.optInt("minutes", 30) + " min";
+            }
+            if (reason != null) runAndFollow(f, reason);
+        }
+    }
+
+    private void runAndFollow(JSONObject f, String reason) {
+        run(f, reason, 0);
+        java.util.Set<String> ran = new java.util.HashSet<>();
+        ran.add(f.optString("id"));
+        if (finish(f, ran, 0).equals("stop")) {
+            stopBot = true;
+            say("stopping the bot (flow \"" + f.optString("name") + "\" is set to stop when finished)");
+        }
+    }
+
+    // ------------------------------------------------------------------ what comes after a flow
+
+    static boolean isAttackFlow(JSONObject f) {
+        String id = f == null ? "" : f.optString("id");
+        return id.equals("home-attack") || id.equals("night-attack");
+    }
+
+    private JSONObject attackFlow(boolean night) { return store.flow(night ? "night-attack" : "home-attack"); }
+
+    /** Runs what follows a flow that has just ended: the flows set to follow it, then the flow named in
+     *  "When it is finished". Returns "resume" (go back to attacking) or "stop" (stop the bot).
+     *  `ran` keeps a flow from running twice when it is both a follower and the named flow. */
+    private String finish(JSONObject f, java.util.Set<String> ran, int depth) {
+        String fin = f.optString("onFinish", isAttackFlow(f) ? "stop" : "resume");
+        String decision = fin.equals("stop") ? "stop" : "resume";
+        if (depth >= 4) return decision;
+        JSONArray flows = store.flows();
+        for (int i = 0; i < flows.length(); i++) {
+            JSONObject g = flows.optJSONObject(i);
+            JSONObject t = g == null ? null : g.optJSONObject("trigger");
+            if (g == null || t == null || !g.optBoolean("enabled", true) || !t.optString("type").equals("after_flow")
+                    || !t.optString("flow").equals(f.optString("id")) || !villageOk(g) || isAttackFlow(g) || !ran.add(g.optString("id"))) continue;
+            run(g, "after " + f.optString("name"), depth + 1);
+            if (finish(g, ran, depth + 1).equals("stop")) decision = "stop";
+        }
+        if (fin.startsWith("flow:")) {
+            JSONObject target = store.flow(fin.substring(5));
+            if (target != null && !isAttackFlow(target) && ran.add(target.optString("id"))) {
+                run(target, "after " + f.optString("name"), depth + 1);
+                decision = finish(target, ran, depth + 1);
+            }                                       // a built-in attack flow as target means "go back to attacking"
+        }
+        return decision;
+    }
+
+    // ------------------------------------------------------------------ the batches of attacks
+
+    /** How many attacks make one run of the built-in attack flow (0 = no limit): its Repeat setting. */
+    int batchSize(boolean night, int botPageCount) {
+        JSONObject f = attackFlow(night);
+        JSONObject rep = f == null ? null : f.optJSONObject("repeat");
+        String mode = rep == null ? "bot_attacks" : rep.optString("mode", "bot_attacks");
+        switch (mode) {
+            case "once": return 1;
+            case "count": return Math.max(1, rep.optInt("count", 1));
+            case "forever":
+            case "until_fail": return 0;
+            default: return botPageCount;          // follow the attack count of the Bot page
+        }
+    }
+
+    /** A batch of attacks is done: runs what follows. True = attack again, false = stop the bot. */
+    boolean afterBatch(boolean night) {
+        JSONObject a = attackFlow(night);
+        if (a == null) return false;
+        say("end: " + a.optString("name") + " (attacks done)");
+        java.util.Set<String> ran = new java.util.HashSet<>();
+        ran.add(a.optString("id"));
+        boolean again = finish(a, ran, 0).equals("resume") && !stopBot;
+        if (again) say("back to attacking");
+        return again;
+    }
+
+    /** The screen is not recognised: runs the flows made for that (at most once a minute). True if one ran. */
+    boolean unknownScreen() {
+        if (env.now() - lastUnknown < 60) return false;
+        boolean ran = false;
+        JSONArray flows = store.flows();
+        for (int i = 0; i < flows.length(); i++) {
+            JSONObject f = flows.optJSONObject(i);
+            JSONObject t = f == null ? null : f.optJSONObject("trigger");
+            if (f != null && f.optBoolean("enabled", true) && t != null && t.optString("type").equals("unknown_screen") && villageOk(f)) {
+                lastUnknown = env.now();
+                run(f, "unknown screen", 0);
+                ran = true;
+            }
+        }
+        return ran;
+    }
+
+    /** A flow started by hand from the app. */
+    String runAlone(String id) {
+        JSONObject f = store.flow(id);
+        if (f == null) {
+            say("no flow with id " + id);
+            return "fail";
+        }
+        return run(f, "started by hand", 0);
     }
 }

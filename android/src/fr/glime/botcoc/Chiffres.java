@@ -143,6 +143,11 @@ final class Chiffres {
     /** Caractères d'une ligne de texte du jeu (clairs, cernés de noir), de gauche à droite,
      *  découpés s'ils se touchent. */
     static List<Masque> glyphes(Img roi, double hRef) {
+        return glyphes(roi, hRef, false);
+    }
+
+    /** When reading a tightly-cropped numeric field, keep digits across thousands separators. */
+    private static List<Masque> glyphes(Img roi, double hRef, boolean garderEspaces) {
         List<Masque> sortie = new ArrayList<>();
         if (roi.vide()) return sortie;
         Img hsv = roi.hsv();
@@ -174,7 +179,7 @@ final class Chiffres {
         Integer finPrec = null;
         for (int i : gardes) {
             int x = cc.x(i), y = cc.y(i), cw = cc.lw(i), ch = cc.lh(i);
-            if (finPrec != null && x - finPrec > 1.6 * lt) break;
+            if (!garderEspaces && finPrec != null && x - finPrec > 1.6 * lt) break;
             Masque mk = new Masque(cw, ch);
             for (int yy = 0; yy < ch; yy++) {
                 for (int xx = 0; xx < cw; xx++) {
@@ -405,6 +410,16 @@ final class Chiffres {
         }
     }
 
+    /**
+     * Reads a single bright numeric value from a tightly-cropped game UI region.
+     * The same glyph templates used for battle loot are reused for storage values
+     * and upgrade prices. Returns null rather than guessing when any digit is weak.
+     */
+    static Long lireNombre(Img roi, double hauteurTexte) {
+        if (roi == null || roi.vide() || hauteurTexte <= 0) return null;
+        return nombre(lireChiffres(glyphes(roi, hauteurTexte, true)), 0.68);
+    }
+
     static final class Butin {
         final long or, elixir, noir;
 
@@ -418,7 +433,7 @@ final class Chiffres {
 
         boolean suffisant() {
             return total() >= Config.butinMinTotal
-                    && (Config.minOr < 0 || or >= Config.minOr)
+                    && or >= Math.max(50_000L, Config.minOr < 0 ? 0L : Config.minOr)
                     && (Config.minElixir < 0 || elixir >= Config.minElixir)
                     && (Config.minNoir < 0 || noir >= Config.minNoir);
         }
@@ -486,83 +501,6 @@ final class Chiffres {
         }
         if (Math.max(valeurs[0], valeurs[1]) > BUTIN_MAX || valeurs[2] > BUTIN_MAX / 50) return null;
         return new Butin(valeurs[0], valeurs[1], valeurs[2]);
-    }
-
-    /** A number written in the game's white outlined digits in this strip (any size), or null.
-     *  `depuisDroite`: the number ends at the right edge of the strip (it sits left of an icon);
-     *  otherwise it starts at the left edge. Only the run of digits touching that edge is read, so
-     *  bright shapes of the village around it are ignored. */
-    static Long lireZone(Img roi, boolean depuisDroite) { return lireZone(roi, depuisDroite, Blancs.V_MIN); }
-
-    /** Same, with the brightness a pixel needs to count as digit-white: a light panel (the resource
-     *  pop-up) is nearly as bright as the default limit, so it is read with a stricter one. */
-    static Long lireZone(Img roi, boolean depuisDroite, int vmin) {
-        if (roi.vide() || roi.c < 3) return null;
-        byte[] blanc = Blancs.blancs(roi.p, roi.w, roi.h, vmin, Blancs.S_MAX);
-        int[] bd = Blancs.bande(Blancs.etiqueter(blanc, roi.w, roi.h));
-        if (bd == null) return null;
-        int hd = bd[1];
-        int y0 = Math.max(0, bd[0] - 1), y1 = Math.min(roi.h, bd[0] + hd + 2);
-        int hs = y1 - y0;
-        if (hs < 4) return null;
-        byte[] bande = Arrays.copyOfRange(blanc, y0 * roi.w, y1 * roi.w);
-        Blancs.Formes f = Blancs.etiqueter(bande, roi.w, hs);
-        int[] g = Blancs.groupe(f, hd, depuisDroite, (ff, i) -> {
-            int bw = ff.w[i], bh = ff.h[i];
-            byte[] p = new byte[bw * bh];
-            for (int y = 0; y < bh; y++) {
-                for (int x = 0; x < bw; x++) {
-                    if (ff.etiquette[(ff.y[i] + y) * ff.largeur + ff.x[i] + x] == i) p[y * bw + x] = 1;
-                }
-            }
-            return reconnaitre(new Masque(bw, bh, p), CHIFFRES).s >= 0.6;
-        });
-        if (g == null) return null;
-        int x0 = Math.max(0, g[0] - 2), x1 = Math.min(roi.w, g[1] + 2);
-        int lw = x1 - x0;
-        if (lw < 3) return null;
-        byte[] pix = new byte[lw * hs * 3];
-        for (int y = 0; y < hs; y++) {
-            for (int x = 0; x < lw; x++) {
-                if (bande[y * roi.w + x0 + x] != 0) {
-                    int o = (y * lw + x) * 3;
-                    pix[o] = (byte) 255;
-                    pix[o + 1] = (byte) 255;
-                    pix[o + 2] = (byte) 255;
-                }
-            }
-        }
-        List<Masque> masques = glyphes(new Img(lw, hs, 3, pix), hd / 0.6);
-        if (masques.isEmpty() || masques.size() > 12) return null;
-        return nombre(lireChiffres(masques), 0.65);
-    }
-
-    private static Img bande(Ecran ecran, int[] boite, String cote) {
-        int[] z = Blancs.zone(boite, cote);
-        int x0 = Math.max(0, z[0]), y0 = Math.max(0, z[1]);
-        int x1 = Math.min(ecran.w, z[2]), y1 = Math.min(ecran.h, z[3]);
-        if (x1 - x0 < 4 || y1 - y0 < 4) return new Img(0, 0, 3);
-        return ecran.zone(x0, y0, x1, y1);
-    }
-
-    /** The number next to (or inside) a picture found on screen, `boite` = {x, y, w, h}, `cote` =
-     *  right / left / inside / above / below; null if it cannot be read (the strip is saved in the
-     *  debug folder when debug is on). */
-    static Long lireAutour(Ecran ecran, int[] boite, String cote) { return lireAutour(ecran, boite, cote, Blancs.V_MIN); }
-
-    static Long lireAutour(Ecran ecran, int[] boite, String cote, int vmin) {
-        Img roi = bande(ecran, boite, cote);
-        if (roi.vide()) return null;
-        Long n = lireZone(roi, cote.equals("left"), vmin);
-        if (n == null && Config.debug) Combat.sauver(roi, "flow_number");
-        return n;
-    }
-
-    /** True if the strip next to the picture holds red/pink text: the game writes a price you
-     *  cannot afford that way. */
-    static boolean estRouge(Ecran ecran, int[] boite, String cote) {
-        Img roi = bande(ecran, boite, cote);
-        return !roi.vide() && roi.c >= 3 && Blancs.partRouge(roi.p, roi.w, roi.h) > 0.02;
     }
 
     /** « Dégâts généraux » (0 à 100) en bas à droite pendant un combat, ou null. */
