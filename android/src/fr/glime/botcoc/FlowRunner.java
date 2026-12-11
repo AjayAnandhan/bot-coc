@@ -28,14 +28,18 @@ final class FlowRunner {
         /** On the last capture: share of pixels brighter than level (0-100). */
         double brightShare(int x0, int y0, int x1, int y1, int level);
 
-        /** Exact comparison of the current resource amount with its storage maximum. */
-        boolean storageFull(String resource);
+        /** Taps the resource bar of the village and reads what the game shows: {amount in the bar, capacity (the
+         *  "Max" of the pop-up)}; null when the bar or the pop-up cannot be read. */
+        long[] storage(String resource);
 
-        /** Current resource balance, or -1 when the number cannot be read confidently. */
-        long resourceAmount(String resource);
+        /** The amount of gold or elixir written in the bar at the top right of the last capture; -1 if unreadable. */
+        long balance(String resource);
 
-        /** Reads a numeric amount from the last captured screen region, or -1 if unreadable. */
-        long amount(int x0, int y0, int x1, int y1, double textHeight);
+        /** The price of a build-list row (label found at h): {cost, currency: 1 gold, 2 elixir, 0 unknown}; null if unreadable. */
+        double[] rowCost(double[] h);
+
+        /** A small picture of a build-list row (label found at h), to recognise the same row after the list moved. */
+        byte[] rowImage(double[] h);
 
         void tap(int x, int y);
 
@@ -64,7 +68,10 @@ final class FlowRunner {
     private final Map<String, Double> lastEnd = new HashMap<>();
     private double lastUnknown = -1e9;
     private boolean saidNone;
-    private double lastRow = -1;          // y of the list row tapped last (to continue below it)
+    private JSONObject curFlow;           // the flow being run (gold reserve)
+    private final List<byte[]> tried = new ArrayList<>();      // rows tapped during this run of the flow
+    private int rowCurrency;              // currency of the list row tapped last: 1 gold, 2 elixir, 0 unknown
+    private final java.util.Set<String> told = new java.util.HashSet<>();
     private boolean saidIdle;
     private boolean forceAttack;
     private boolean stopBot;                 // a flow finished with "stop the bot"
@@ -114,7 +121,10 @@ final class FlowRunner {
     private String once(JSONObject flow, int depth, double t0, double max) {
         JSONArray steps = flow.optJSONArray("steps");
         int n = steps == null ? 0 : steps.length();
-        lastRow = -1;
+        curFlow = flow;
+        tried.clear();
+        told.clear();
+        rowCurrency = 0;
         Map<String, Integer> index = new HashMap<>();
         for (int i = 0; i < n; i++) index.put(steps.optJSONObject(i).optString("id"), i);
         int i = 0, done = 0;
@@ -180,6 +190,8 @@ final class FlowRunner {
                 }
                 case "scroll_find":
                     return scroll(s, head);
+                case "scroll_top":
+                    return scrollTop(s, head);
                 case "check_amount":
                     return check(s, head);
                 case "tap_point": {
@@ -312,12 +324,6 @@ final class FlowRunner {
                     x2 = sz[0] * (ax - sgn * len / 2);
                 }
                 if (!env.swipe(x1, y1, x2, y2, 450, zone)) break;   // the list does not move any more: end reached
-                // The row we already tested moves with the scrolling list. Keep its
-                // new screen Y; otherwise afterLast compares against its old screen
-                // coordinate and can skip every row after the first swipe.
-                if (s.optBoolean("afterLast") && lastRow >= 0 && (dir.equals("down") || dir.equals("up"))) {
-                    lastRow += (y2 - y1);
-                }
                 h = seek(s, head);
             }
         }
@@ -327,7 +333,11 @@ final class FlowRunner {
         }
         say(String.format(Locale.US, "%s: found after %d scroll(s) at (%d, %d) score %.2f", head, n,
                 (int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2), h[4]));
-        lastRow = h[1] + h[3] / 2;
+        if (s.optBoolean("affordableOnly") || s.optBoolean("skipTried")) {
+            double[] c = env.rowCost(h);
+            rowCurrency = c == null ? 0 : (int) c[1];
+            tried.add(env.rowImage(h));
+        }
         if (s.optBoolean("tapFound")) {
             env.tap((int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2));
             say(head + ": tapped it");
@@ -335,25 +345,83 @@ final class FlowRunner {
         return true;
     }
 
-    /** One look at the screen for a scroll step: the chosen match, skipping rows whose price is red when asked. */
+    /** Swipes the list back to its very top (stops when the screen no longer moves): the next search then sees every
+     *  row, whatever place the game left the list at. */
+    private boolean scrollTop(JSONObject s, String head) {
+        int[] sz = env.size();
+        double len = s.optDouble("scrollPct", 30) / 100.0;
+        double ax = s.optDouble("areaX", 50) / 100.0, ay = s.optDouble("areaY", 50) / 100.0;
+        int max = s.optInt("maxScrolls", 12) * 4, n = 0;
+        double[] zone = zone(s);
+        boolean vertical = !s.optString("direction", "down").equals("left") && !s.optString("direction", "down").equals("right");
+        while (n < max) {
+            n++;
+            boolean moved = vertical
+                    ? env.swipe(sz[0] * ax, sz[1] * (ay - len / 2), sz[0] * ax, sz[1] * (ay + len / 2), 300, zone)
+                    : env.swipe(sz[0] * (ax - len / 2), sz[1] * ay, sz[0] * (ax + len / 2), sz[1] * ay, 300, zone);
+            if (!moved) break;
+        }
+        say(head + ": back at the top after " + n + " swipe(s)");
+        return true;
+    }
+
+    /** Two captures of the same row (the highlight of a tapped row differs a little) are close; two rows are not. */
+    static boolean sameRow(byte[] a, byte[] b) {
+        if (a == null || b == null || a.length != b.length || a.length == 0) return false;
+        long d = 0;
+        for (int i = 0; i < a.length; i++) d += Math.abs((a[i] & 0xff) - (b[i] & 0xff));
+        return (double) d / a.length < 14;
+    }
+
+    private boolean wasTried(double[] h) {
+        byte[] img = env.rowImage(h);
+        for (byte[] t : tried) if (sameRow(img, t)) return true;
+        return false;
+    }
+
+    private void sayOnce(String line) {
+        if (told.add(line)) say(line);
+    }
+
+    /** One look at the screen for a scroll step: the chosen match, skipping the rows already tried, the rows whose
+     *  price is red when asked, and the gold rows that would leave less than the reserve in the bank. */
     private double[] seek(JSONObject s, String head) {
         List<double[]> hits = look(s);
+        if (s.optBoolean("skipTried") && !tried.isEmpty()) {
+            List<double[]> fresh = new ArrayList<>();
+            for (double[] h : hits) if (!wasTried(h)) fresh.add(h);
+            hits = fresh;
+        }
         if (s.optBoolean("affordableOnly")) {
+            long keep = curFlow == null ? 0 : curFlow.optLong("keepGold", 0);
+            long gold = -2;
             List<double[]> good = new ArrayList<>();
             for (double[] h : hits) {
                 double share = rowPrice(h)[2];
-                if (share >= 0 && share <= RED_SHARE_MAX) good.add(h);
+                if (!(share >= 0 && share <= RED_SHARE_MAX)) continue;
+                if (keep > 0) {
+                    double[] c = env.rowCost(h);
+                    int cur = c == null ? 0 : (int) c[1];
+                    if (cur != 2) {                                  // gold, or not sure: the reserve must be proved
+                        if (gold == -2) gold = env.balance("gold");
+                        if (c == null || c[0] <= 0 || gold < 0) {
+                            sayOnce(head + ": a row's gold price or the gold amount is unreadable, row left alone");
+                            continue;
+                        }
+                        if (gold - c[0] < keep) {
+                            sayOnce(String.format(Locale.US, "%s: row costing %d gold skipped (%d gold in the bank, %d must stay)",
+                                    head, (long) c[0], gold, keep));
+                            continue;
+                        }
+                    }
+                }
+                good.add(h);
             }
             if (!hits.isEmpty() && good.isEmpty() && !saidNone) {
-                say(head + ": " + hits.size() + " row(s) seen, none affordable");
+                say(head + ": " + hits.size() + " row(s) seen, none usable");
                 saidNone = true;
             }
             hits = good;
-        }
-        if (s.optBoolean("afterLast") && lastRow >= 0) {            // only the rows below the one tried before
-            List<double[]> below = new ArrayList<>();
-            for (double[] h : hits) if (h[1] + h[3] / 2 > lastRow + 0.4 * h[3]) below.add(h);
-            hits = below;
         }
         return pick(hits, s.optString("pick", "best"));
     }
@@ -361,6 +429,13 @@ final class FlowRunner {
     private boolean check(JSONObject s, String head) {
         double[] h = pick(waitFor(s), s.optString("pick", "best"));
         String name = s.optString("resource", "gold");
+        if (s.optBoolean("requireRow")) {                       // only the currency of the row that was tapped
+            int want = name.equals("gold") ? 1 : name.equals("elixir") ? 2 : -1;
+            if (rowCurrency != want) {
+                say(head + ": the row tapped is not paid in " + name + ", skipped");
+                return false;
+            }
+        }
         if (h == null) {
             say(head + ": image not found, taken as not enough");
             return false;
@@ -378,15 +453,6 @@ final class FlowRunner {
             return false;
         }
         boolean ok = p[2] <= RED_SHARE_MAX;
-        if (ok && name.equals("gold")) {
-            long cost = env.amount(x0, y0, x1, y1, env.size()[1] * 0.032);
-            long balance = env.resourceAmount("gold");
-            if (balance < 0 || cost < 0 || balance - cost < 50_000L) {
-                say(head + ": gold upgrade blocked to preserve 50,000 gold for base searching"
-                        + " (balance=" + balance + ", cost=" + cost + ")");
-                ok = false;
-            }
-        }
         say(String.format(Locale.US, "%s: %s price %s (%.0f%% red, %d white / %d red px) -> %s", head, name, ok ? "white" : "red", p[2] * 100,
                 (int) p[0], (int) p[1], ok ? "enough" : "not enough"));
         return ok;
@@ -435,20 +501,16 @@ final class FlowRunner {
             String reason = null;
             if (kind.equals("storage_full")) {
                 JSONArray res = t.optJSONArray("resources");
-                // A storage trigger is an AND condition: every selected resource must
-                // exactly match its own storage maximum. Do not stop after the first
-                // full resource, because the other selected resources must be checked too.
-                boolean allFull = res != null && res.length() > 0;
-                List<String> checked = new ArrayList<>();
-                for (int i = 0; res != null && i < res.length(); i++) {
+                for (int i = 0; res != null && i < res.length() && reason == null; i++) {
                     String r = res.optString(i);
-                    boolean full = env.storageFull(r);
-                    checked.add(r);
-                    say(r + " storage exact amount/capacity comparison -> " + (full ? "FULL" : "not full"));
-                    if (!full) allFull = false;
+                    long[] st = env.storage(r);
+                    if (st == null || st[1] <= 0) {
+                        say(r + " storage: amount or capacity not readable");
+                        continue;
+                    }
+                    say(String.format(Locale.US, "%s storage: %,d / %,d", r, st[0], st[1]));
+                    if (st[0] >= st[1]) reason = r + " storage full";
                 }
-                if (allFull) reason = String.join(" and ", checked) + " storages full";
-                else if (!checked.isEmpty()) say("storage trigger not met: all selected resources must be full");
             } else {
                 reason = "every " + t.optInt("minutes", 30) + " min";
             }

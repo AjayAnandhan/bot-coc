@@ -289,7 +289,7 @@ public final class FlowEditorActivity extends Activity {
         }
         if (type.equals("storage_full")) {
             TextView r = Ui.texte(this, 12, Ui.DOUX, false);
-            r.setText("Storage (all selected resources)");
+            r.setText("Storage (any of them)");
             c.addView(r, haut(10));
             for (String[] res : FlowStore.RESOURCES) {
                 if (res[0].equals("dark")) continue;                     // the bot reads the gold and elixir bars
@@ -298,10 +298,8 @@ public final class FlowEditorActivity extends Activity {
                     afficher();
                 }), haut(2));
             }
-            c.addView(Ui.champ(this, "Counts as full from (% of the bar)", String.valueOf(t.optInt("percent", 98)), "98", Ui.NOMBRE,
-                    v -> ecrire(t, "percent", FlowStore.clamp(entier(v, 98), 50, 100))), haut(10));
             TextView h = Ui.texte(this, 12, Ui.DOUX, false);
-            h.setText("The bot checks every selected resource between attacks. This flow starts only when all selected resources are exactly at their storage maximum.");
+            h.setText("After every attack the bot taps the gold and the elixir bar at the top right of the village, reads the amount and the Max of the pop-up, and the storage counts as full when the two are equal.");
             c.addView(h, haut(6));
         }
         if (type.equals("unknown_screen")) {
@@ -318,6 +316,8 @@ public final class FlowEditorActivity extends Activity {
             c.addView(Ui.champ(this, "Wait this long before it can start again (minutes, 0 = no wait)", String.valueOf(f.optInt("cooldown")), "0", Ui.NOMBRE,
                     v -> ecrire(f, "cooldown", FlowStore.clamp(entier(v, 0), 0, 1440))), haut(10));
         }
+        c.addView(Ui.champ(this, "Gold to always keep in the bank (0 = no reserve)", String.valueOf(f.optLong("keepGold")), "0", Ui.NOMBRE,
+                v -> ecrire(f, "keepGold", Math.max(0, Math.min(1_000_000_000L, longue(v, 0))))), haut(10));
         c.addView(Ui.champ(this, "Stop it after (minutes, 0 = no limit)", String.valueOf(f.optInt("maxMinutes")), "0", Ui.NOMBRE,
                 v -> ecrire(f, "maxMinutes", FlowStore.clamp(entier(v, 0), 0, 1440))), haut(10));
         bloc("When to run", c);
@@ -519,7 +519,7 @@ public final class FlowEditorActivity extends Activity {
             afficher();
         }), haut(10));
         champsAction(c, f, st, ac.key);
-        if (ac.image || ac.key.equals("scroll_find")) options(c, st, ac.key);
+        if (ac.image || ac.key.equals("scroll_find") || ac.key.equals("scroll_top")) options(c, st, ac.key);
         if (!ac.key.equals("end")) {
             c.addView(Ui.champ(this, "Wait after this step (milliseconds)", String.valueOf(st.optInt("waitAfter")), "500", Ui.NOMBRE,
                     v -> ecrire(st, "waitAfter", FlowStore.clamp(entier(v, 500), 0, 60000))), haut(10));
@@ -615,8 +615,8 @@ public final class FlowEditorActivity extends Activity {
                 nombre(c, st, "Scroll at most (times)", "maxScrolls", 1, 100);
                 curseurMatch(c, st);
                 c.addView(Ui.interrupteur(this, "Tap it once found", st.optBoolean("tapFound"), on -> ecrire(st, "tapFound", on)), haut(10));
-                c.addView(Ui.interrupteur(this, "Continue below the row tapped before (try the next row down)", st.optBoolean("afterLast"),
-                        on -> ecrire(st, "afterLast", on)), haut(6));
+                c.addView(Ui.interrupteur(this, "Skip the rows already tapped during this run", st.optBoolean("skipTried"),
+                        on -> ecrire(st, "skipTried", on)), haut(6));
                 c.addView(Ui.interrupteur(this, "Only rows whose price is not red (affordable)", st.optBoolean("affordableOnly"),
                         on -> ecrire(st, "affordableOnly", on)), haut(6));
                 break;
@@ -743,7 +743,7 @@ public final class FlowEditorActivity extends Activity {
             c.addView(Ui.champ(this, "Tap this far from the image centre, down (in image widths)", String.valueOf(st.optDouble("offY", 0)), "0", Ui.DECIMAL_SIGNE,
                     v -> ecrire(st, "offY", Math.max(-20, Math.min(20, reel(v, 0))))), haut(10));
         }
-        if (action.equals("scroll_find")) {
+        if (action.equals("scroll_find") || action.equals("scroll_top")) {
             nombre(c, st, "Scroll in the list centred at, across (% of the screen)", "areaX", 0, 100);
             nombre(c, st, "Scroll in the list centred at, down (%)", "areaY", 0, 100);
             nombre(c, st, "Length of each scroll (% of the screen)", "scrollPct", 5, 90);

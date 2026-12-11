@@ -142,19 +142,20 @@ final class Chiffres {
 
     /** Caractères d'une ligne de texte du jeu (clairs, cernés de noir), de gauche à droite,
      *  découpés s'ils se touchent. */
-    static List<Masque> glyphes(Img roi, double hRef) {
-        return glyphes(roi, hRef, false);
-    }
+    static List<Masque> glyphes(Img roi, double hRef) { return glyphes(roi, hRef, 165, false); }
 
-    /** When reading a tightly-cropped numeric field, keep digits across thousands separators. */
-    private static List<Masque> glyphes(Img roi, double hRef, boolean garderEspaces) {
+    /** Idem, avec le niveau de clarté minimal d'un caractère (vMin : 165 sur le décor sombre ou coloré du jeu, 238 sur
+     *  le fond beige d'une bulle) ; droite = nombre aligné à droite : on le lit depuis sa fin, ce qui laisse de côté
+     *  les taches claires éventuelles à sa gauche. */
+    static List<Masque> glyphes(Img roi, double hRef, int vMin, boolean droite) {
         List<Masque> sortie = new ArrayList<>();
+        List<List<Masque>> groupes = new ArrayList<>();
         if (roi.vide()) return sortie;
         Img hsv = roi.hsv();
         int w = roi.w, h = roi.h;
         byte[] m = new byte[w * h];
         for (int i = 0; i < w * h; i++) {
-            if ((hsv.p[i * 3 + 2] & 0xff) > 165 && (hsv.p[i * 3 + 1] & 0xff) < 90) m[i] = 1;
+            if ((hsv.p[i * 3 + 2] & 0xff) > vMin && (hsv.p[i * 3 + 1] & 0xff) < 90) m[i] = 1;
         }
         Composantes cc = composantes(m, w, h, true);
         List<Integer> cands = new ArrayList<>();
@@ -173,13 +174,16 @@ final class Chiffres {
             if (Math.abs(cc.y(i) - haut) < 0.3 * hh && Math.abs(cc.lh(i) - hh) < 0.3 * hh) gardes.add(i);
         }
         gardes.sort((a, b) -> Integer.compare(cc.x(a), cc.x(b)));
+        if (droite) java.util.Collections.reverse(gardes);
         List<Integer> larges = new ArrayList<>();
         for (int i : gardes) if (cc.lw(i) > 0.45 * hh) larges.add(cc.lw(i));
         double lt = larges.isEmpty() ? 0.75 * hh : Img.mediane(larges);
         Integer finPrec = null;
         for (int i : gardes) {
             int x = cc.x(i), y = cc.y(i), cw = cc.lw(i), ch = cc.lh(i);
-            if (!garderEspaces && finPrec != null && x - finPrec > 1.6 * lt) break;
+            if (finPrec != null && (droite ? finPrec - (x + cw) : x - finPrec) > 1.6 * lt) break;
+            List<Masque> groupe = new ArrayList<>();
+            groupes.add(groupe);
             Masque mk = new Masque(cw, ch);
             for (int yy = 0; yy < ch; yy++) {
                 for (int xx = 0; xx < cw; xx++) {
@@ -188,7 +192,7 @@ final class Chiffres {
             }
             int k = cw > 1.45 * lt ? Img.rond(cw / lt) : 1;
             if (k <= 1) {
-                sortie.add(mk);
+                groupe.add(mk);
             } else {
                 // chiffres collés : en k - 1, k ou k + 1 morceaux (deux « 0 » collés sont plus larges
                 // que deux chiffres moyens) ; on garde la découpe dont le morceau le moins
@@ -205,10 +209,12 @@ final class Chiffres {
                         scoreMieux = pire;
                     }
                 }
-                sortie.addAll(mieux);
+                groupe.addAll(mieux);
             }
-            finPrec = x + cw;
+            finPrec = droite ? x : x + cw;
         }
+        if (droite) java.util.Collections.reverse(groupes);
+        for (List<Masque> g : groupes) sortie.addAll(g);
         return sortie;
     }
 
@@ -396,6 +402,11 @@ final class Chiffres {
         return sortie;
     }
 
+    /** Nombre écrit dans roi, aligné à droite, en caractères clairs (vMin : voir glyphes) ; null si illisible. */
+    static Long lireNombreDroite(Img roi, double hRef, int vMin) {
+        return nombre(lireChiffres(glyphes(roi, hRef, vMin, true)), 0.55);
+    }
+
     private static Long nombre(List<Lu> lus, double mini) {
         if (lus.isEmpty()) return null;
         StringBuilder sb = new StringBuilder();
@@ -408,16 +419,6 @@ final class Chiffres {
         } catch (NumberFormatException e) {
             return null;
         }
-    }
-
-    /**
-     * Reads a single bright numeric value from a tightly-cropped game UI region.
-     * The same glyph templates used for battle loot are reused for storage values
-     * and upgrade prices. Returns null rather than guessing when any digit is weak.
-     */
-    static Long lireNombre(Img roi, double hauteurTexte) {
-        if (roi == null || roi.vide() || hauteurTexte <= 0) return null;
-        return nombre(lireChiffres(glyphes(roi, hauteurTexte, true)), 0.68);
     }
 
     static final class Butin {
@@ -433,7 +434,7 @@ final class Chiffres {
 
         boolean suffisant() {
             return total() >= Config.butinMinTotal
-                    && or >= Math.max(50_000L, Config.minOr < 0 ? 0L : Config.minOr)
+                    && (Config.minOr < 0 || or >= Config.minOr)
                     && (Config.minElixir < 0 || elixir >= Config.minElixir)
                     && (Config.minNoir < 0 || noir >= Config.minNoir);
         }

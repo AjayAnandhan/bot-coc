@@ -1548,11 +1548,14 @@ def modeles_glyphes():
     return _glyphes
 
 
-def glyphes(roi, h_ref):
+def glyphes(roi, h_ref, v_min=165, droite=False):
     """Caractères d'une ligne de texte du jeu (clairs, cernés de noir), de gauche à
-    droite, découpés s'ils se touchent. Le décor derrière n'a pas d'importance."""
+    droite, découpés s'ils se touchent. Le décor derrière n'a pas d'importance.
+    v_min : clarté minimale d'un caractère (165 sur le décor du jeu, 238 sur le fond beige
+    d'une bulle) ; droite : nombre aligné à droite, lu depuis sa fin (les taches claires
+    éventuelles à sa gauche sont laissées de côté)."""
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    m = ((hsv[..., 2] > 165) & (hsv[..., 1] < 90)).astype(np.uint8)
+    m = ((hsv[..., 2] > v_min) & (hsv[..., 1] < 90)).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
     cands = [(i, st[i]) for i in range(1, n)
              if 0.4 * h_ref <= st[i][3] <= 0.85 * h_ref and st[i][4] >= 0.035 * h_ref * h_ref]
@@ -1564,10 +1567,14 @@ def glyphes(roi, h_ref):
                     if abs(s[1] - haut) < 0.3 * hh and abs(s[3] - hh) < 0.3 * hh], key=lambda c: c[1][0])
     larges = [s[2] for _, s in cands if s[2] > 0.45 * hh]
     lt = float(np.median(larges)) if larges else 0.75 * hh
-    sortie, fin_prec = [], None
+    groupes, fin_prec = [], None
+    if droite:
+        cands = cands[::-1]
     for i, (x, y, w, h, _) in cands:
-        if fin_prec is not None and x - fin_prec > 1.6 * lt:
+        if fin_prec is not None and ((fin_prec - (x + w)) if droite else (x - fin_prec)) > 1.6 * lt:
             break                                        # grand trou : fin du nombre
+        sortie = []
+        groupes.append(sortie)
         mk = (lab[y:y + h, x:x + w] == i).astype(np.uint8)
         k = int(round(w / lt)) if w > 1.45 * lt else 1
         if k == 1:
@@ -1578,8 +1585,10 @@ def glyphes(roi, h_ref):
             # moins ressemblant ressemble le plus à un caractère
             essais = [_couper(mk, n, lt) for n in (k - 1, k, k + 1) if n >= 2]
             sortie += max(essais, key=lambda parts: min((reconnaitre(m)[1] for m in parts), default=-1.0))
-        fin_prec = x + w
-    return sortie
+        fin_prec = x if droite else x + w
+    if droite:
+        groupes.reverse()
+    return [m for g in groupes for m in g]
 
 
 def _couper(mk, k, lt):
@@ -1694,6 +1703,14 @@ def lire_chiffres(masques):
                 continue
         sortie.append(lu)
     return sortie
+
+
+def lire_nombre_droite(roi, h_ref, v_min=165):
+    """Nombre écrit dans roi, aligné à droite, en caractères clairs ; None s'il est illisible."""
+    lus = lire_chiffres(glyphes(roi, h_ref, v_min, True))
+    if not lus or min(sc for _, sc in lus) < 0.55:
+        return None
+    return int("".join(c for c, _ in lus))
 
 
 def lire_butin(ecran):
@@ -4352,6 +4369,7 @@ def main():
             if a.flux:
                 try:
                     import flux
+                    flux.LECTEUR = sys.modules[__name__]            # the digit reader of this file
                     FLUX = flux.Flux(flux.decode_flux(a.flux), TEMPLATES, say=log, nuit=a.nuit)
                 except Exception as e:         # the attack loop must not depend on the flows
                     log(f"[flow] flows not loaded: {e}")

@@ -2,8 +2,7 @@ package fr.glime.botcoc;
 
 /** Pixel reading for the flows, on a BGR byte array (Img.p). No Android or OpenCV code, so it is tested
  *  on a plain JVM with real frames of the game.
- *  – a price: white text = enough resources, red text = not enough (what the game shows);
- *  – storage fullness is read from the game's exact amount/Max popup, not bar fill. */
+ *  – a price: white text = enough resources, red text = not enough (what the game shows). */
 final class FlowVision {
     private FlowVision() {}
 
