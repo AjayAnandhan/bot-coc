@@ -28,18 +28,23 @@ final class FlowRunner {
         /** On the last capture: share of pixels brighter than level (0-100). */
         double brightShare(int x0, int y0, int x1, int y1, int level);
 
-        /** Taps the resource bar of the village and reads what the game shows: {amount in the bar, capacity (the
-         *  "Max" of the pop-up)}; null when the bar or the pop-up cannot be read. */
-        long[] storage(String resource);
+        /** A fresh look at the HUD: {gold, elixir} as written on the bars; -1 unreadable, -2 bar not on the screen. */
+        long[] hud();
 
-        /** The amount of gold or elixir written in the bar at the top right of the last capture; -1 if unreadable. */
-        long balance(String resource);
+        /** The same, on the last capture (no new one). */
+        long[] hudLast();
 
-        /** The price of a build-list row (label found at h): {cost, currency: 1 gold, 2 elixir, 0 unknown}; null if unreadable. */
-        double[] rowCost(double[] h);
+        /** Where to tap to open the information panel of a resource bar (last capture); null when it is not seen. */
+        int[] barPoint(String resource);
 
-        /** A small picture of a build-list row (label found at h), to recognise the same row after the list moved. */
-        byte[] rowImage(double[] h);
+        /** A fresh look: the capacity ("Max.") of the information panel under the bar; -1 unreadable, -2 no panel. */
+        long panel(String resource);
+
+        /** On the last capture: {price or -1, red 1 / white 0 / unknown -1} of the Build-list row whose label is h. */
+        long[] rowPrice(double[] h);
+
+        /** On the last capture: {price or -1, currency 1 gold / 2 elixir / 0 unknown} on the Confirm button h. */
+        long[] dialogPrice(double[] h);
 
         void tap(int x, int y);
 
@@ -61,6 +66,8 @@ final class FlowRunner {
 
     static final int MAX_STEPS = 400;
     static final double RED_SHARE_MAX = 0.50;      // white text ~0-35 % red pixels, red text 70-100 %
+    static final double CAPACITY_MAX_AGE = 3600;   // a capacity read in the game stays valid this long (seconds)
+    static final double CAPACITY_SKIP = 0.90;      // below this share of the known capacity a storage cannot be full
 
     private final Env env;
     private final FlowStore store;
@@ -68,10 +75,12 @@ final class FlowRunner {
     private final Map<String, Double> lastEnd = new HashMap<>();
     private double lastUnknown = -1e9;
     private boolean saidNone;
-    private JSONObject curFlow;           // the flow being run (gold reserve)
-    private final List<byte[]> tried = new ArrayList<>();      // rows tapped during this run of the flow
-    private int rowCurrency;              // currency of the list row tapped last: 1 gold, 2 elixir, 0 unknown
-    private final java.util.Set<String> told = new java.util.HashSet<>();
+    private double lastRow = -1;          // y of the list row tapped last (to continue below it)
+    private JSONObject current;           // the flow being run (its goldReserve is read by the steps)
+    private long price = -1;              // price of the list row picked last, read on the screen (-1 = unknown)
+    private long[] amounts = {-1, -1};    // gold, elixir read on the HUD when that row was picked
+    private final Map<String, double[]> capacity = new HashMap<>();    // resource -> {capacity read in the game, when}
+    private java.util.Set<String> fullSet = new java.util.HashSet<>(); // the resources found full by the last storage check
     private boolean saidIdle;
     private boolean forceAttack;
     private boolean stopBot;                 // a flow finished with "stop the bot"
@@ -121,10 +130,10 @@ final class FlowRunner {
     private String once(JSONObject flow, int depth, double t0, double max) {
         JSONArray steps = flow.optJSONArray("steps");
         int n = steps == null ? 0 : steps.length();
-        curFlow = flow;
-        tried.clear();
-        told.clear();
-        rowCurrency = 0;
+        lastRow = -1;
+        current = flow;
+        price = -1;
+        amounts = new long[]{-1, -1};
         Map<String, Integer> index = new HashMap<>();
         for (int i = 0; i < n; i++) index.put(steps.optJSONObject(i).optString("id"), i);
         int i = 0, done = 0;
@@ -190,8 +199,6 @@ final class FlowRunner {
                 }
                 case "scroll_find":
                     return scroll(s, head);
-                case "scroll_top":
-                    return scrollTop(s, head);
                 case "check_amount":
                     return check(s, head);
                 case "tap_point": {
@@ -307,7 +314,8 @@ final class FlowRunner {
         int max = s.optInt("maxScrolls", 12);
         double[] zone = zone(s);
         saidNone = false;
-        double[] h = seek(s, head);
+        Map<String, long[]> infos = new HashMap<>();                 // row position -> {price, gold, elixir} read for it
+        double[] h = seek(s, head, infos);
         int n = 0;
         for (int way = 0; way < 2 && h == null; way++) {          // first the chosen way, then back the other way
             boolean toEnd = way == 0;
@@ -324,7 +332,7 @@ final class FlowRunner {
                     x2 = sz[0] * (ax - sgn * len / 2);
                 }
                 if (!env.swipe(x1, y1, x2, y2, 450, zone)) break;   // the list does not move any more: end reached
-                h = seek(s, head);
+                h = seek(s, head, infos);
             }
         }
         if (h == null) {
@@ -333,10 +341,13 @@ final class FlowRunner {
         }
         say(String.format(Locale.US, "%s: found after %d scroll(s) at (%d, %d) score %.2f", head, n,
                 (int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2), h[4]));
-        if (s.optBoolean("affordableOnly") || s.optBoolean("skipTried")) {
-            double[] c = env.rowCost(h);
-            rowCurrency = c == null ? 0 : (int) c[1];
-            tried.add(env.rowImage(h));
+        lastRow = h[1] + h[3] / 2;
+        if (s.optBoolean("affordableOnly")) {
+            long[] inf = infos.get((int) h[0] + "," + (int) h[1]);
+            price = inf == null ? -1 : inf[0];
+            amounts = inf == null ? new long[]{-1, -1} : new long[]{inf[1], inf[2]};
+            say(String.format(Locale.US, "%s: price %s, gold %s, elixir %s, reserve %d gold", head, price < 0 ? "?" : String.valueOf(price),
+                    amounts[0] < 0 ? "?" : String.valueOf(amounts[0]), amounts[1] < 0 ? "?" : String.valueOf(amounts[1]), reserve()));
         }
         if (s.optBoolean("tapFound")) {
             env.tap((int) (h[0] + h[2] / 2), (int) (h[1] + h[3] / 2));
@@ -345,97 +356,107 @@ final class FlowRunner {
         return true;
     }
 
-    /** Swipes the list back to its very top (stops when the screen no longer moves): the next search then sees every
-     *  row, whatever place the game left the list at. */
-    private boolean scrollTop(JSONObject s, String head) {
-        int[] sz = env.size();
-        double len = s.optDouble("scrollPct", 30) / 100.0;
-        double ax = s.optDouble("areaX", 50) / 100.0, ay = s.optDouble("areaY", 50) / 100.0;
-        int max = s.optInt("maxScrolls", 12) * 4, n = 0;
-        double[] zone = zone(s);
-        boolean vertical = !s.optString("direction", "down").equals("left") && !s.optString("direction", "down").equals("right");
-        while (n < max) {
-            n++;
-            boolean moved = vertical
-                    ? env.swipe(sz[0] * ax, sz[1] * (ay - len / 2), sz[0] * ax, sz[1] * (ay + len / 2), 300, zone)
-                    : env.swipe(sz[0] * (ax - len / 2), sz[1] * ay, sz[0] * (ax + len / 2), sz[1] * ay, 300, zone);
-            if (!moved) break;
-        }
-        say(head + ": back at the top after " + n + " swipe(s)");
-        return true;
-    }
-
-    /** Two captures of the same row (the highlight of a tapped row differs a little) are close; two rows are not. */
-    static boolean sameRow(byte[] a, byte[] b) {
-        if (a == null || b == null || a.length != b.length || a.length == 0) return false;
-        long d = 0;
-        for (int i = 0; i < a.length; i++) d += Math.abs((a[i] & 0xff) - (b[i] & 0xff));
-        return (double) d / a.length < 14;
-    }
-
-    private boolean wasTried(double[] h) {
-        byte[] img = env.rowImage(h);
-        for (byte[] t : tried) if (sameRow(img, t)) return true;
-        return false;
-    }
-
-    private void sayOnce(String line) {
-        if (told.add(line)) say(line);
-    }
-
-    /** One look at the screen for a scroll step: the chosen match, skipping the rows already tried, the rows whose
-     *  price is red when asked, and the gold rows that would leave less than the reserve in the bank. */
-    private double[] seek(JSONObject s, String head) {
+    /** One look at the screen for a scroll step: the chosen match, skipping rows whose price is red when asked. */
+    private double[] seek(JSONObject s, String head, Map<String, long[]> infos) {
         List<double[]> hits = look(s);
-        if (s.optBoolean("skipTried") && !tried.isEmpty()) {
-            List<double[]> fresh = new ArrayList<>();
-            for (double[] h : hits) if (!wasTried(h)) fresh.add(h);
-            hits = fresh;
-        }
         if (s.optBoolean("affordableOnly")) {
-            long keep = curFlow == null ? 0 : curFlow.optLong("keepGold", 0);
-            long gold = -2;
+            long[] hud = env.hudLast();
+            long res = reserve();
             List<double[]> good = new ArrayList<>();
             for (double[] h : hits) {
-                double share = rowPrice(h)[2];
-                if (!(share >= 0 && share <= RED_SHARE_MAX)) continue;
-                if (keep > 0) {
-                    double[] c = env.rowCost(h);
-                    int cur = c == null ? 0 : (int) c[1];
-                    if (cur != 2) {                                  // gold, or not sure: the reserve must be proved
-                        if (gold == -2) gold = env.balance("gold");
-                        if (c == null || c[0] <= 0 || gold < 0) {
-                            sayOnce(head + ": a row's gold price or the gold amount is unreadable, row left alone");
-                            continue;
-                        }
-                        if (gold - c[0] < keep) {
-                            sayOnce(String.format(Locale.US, "%s: row costing %d gold skipped (%d gold in the bank, %d must stay)",
-                                    head, (long) c[0], gold, keep));
-                            continue;
-                        }
-                    }
+                long[] rp = env.rowPrice(h);
+                long p = rp[0] >= 0 && rp[0] % 1000 == 0 ? rp[0] : -1;       // prices are round numbers: else a misread
+                boolean ok;
+                if (p >= 0 && (hud[0] >= 0 || hud[1] >= 0)) {                // decided on the numbers
+                    boolean[] pay = canPay(p, hud, res);
+                    ok = pay[0] || pay[1];
+                } else {                                                      // numbers unreadable: the colour of the price
+                    double share = rowPrice(h)[2];
+                    ok = share >= 0 && share <= RED_SHARE_MAX;
                 }
-                good.add(h);
+                infos.put((int) h[0] + "," + (int) h[1], new long[]{p, hud[0], hud[1]});
+                if (ok) good.add(h);
             }
             if (!hits.isEmpty() && good.isEmpty() && !saidNone) {
-                say(head + ": " + hits.size() + " row(s) seen, none usable");
+                say(head + ": " + hits.size() + " row(s) seen, none affordable");
                 saidNone = true;
             }
             hits = good;
         }
+        if (s.optBoolean("afterLast") && lastRow >= 0) {            // only the rows below the one tried before
+            List<double[]> below = new ArrayList<>();
+            for (double[] h : hits) if (h[1] + h[3] / 2 > lastRow + 0.4 * h[3]) below.add(h);
+            hits = below;
+        }
         return pick(hits, s.optString("pick", "best"));
     }
 
+    private long reserve() {
+        return current == null ? 0 : Math.max(0, current.optLong("goldReserve", 0));
+    }
+
+    /** {with gold, with elixir}: gold must keep `reserve` after paying, elixir has no reserve. */
+    private static boolean[] canPay(long p, long[] hud, long reserve) {
+        return new boolean[]{hud[0] >= 0 && hud[0] - p >= reserve, hud[1] >= 0 && hud[1] >= p};
+    }
+
     private boolean check(JSONObject s, String head) {
+        String method = s.optString("method");
+        if (method.equals("numbers")) return checkNumbers(s, head);
+        if (method.equals("confirm_price")) return checkConfirm(s, head);
+        return checkColour(s, head);
+    }
+
+    /** check_amount "numbers": can the resource pay the price of the row picked (with the gold reserve)? */
+    private boolean checkNumbers(JSONObject s, String head) {
+        String name = s.optString("resource", "gold");
+        int i = name.equals("gold") ? 0 : 1;
+        long[] hud = env.hud();
+        if (hud[0] < 0 && hud[1] < 0) hud = amounts;
+        amounts = hud;
+        long res = name.equals("gold") ? reserve() : 0;
+        if (hud[i] < 0 || (i == 0 && res > 0 && hud[0] < 0)) {
+            say(head + ": " + name + " amount not readable -> not enough");
+            return false;
+        }
+        if (price < 0) {                       // price unknown: the colour decides, the dialog checks the reserve
+            say(head + ": price not read, using the colour of the button");
+            return checkColour(s, head);
+        }
+        boolean ok = hud[i] - price >= res;
+        if (i == 0 && ok && s.optBoolean("preferFull", true) && fullSet.contains("elixir") && !fullSet.contains("gold") && hud[1] >= price) {
+            say(head + ": elixir is the full storage and can pay: elixir first");
+            return false;
+        }
+        say(String.format(Locale.US, "%s: %s %,d - price %,d = %,d (keep %,d) -> %s", head, name, hud[i], price, hud[i] - price, res, ok ? "enough" : "not enough"));
+        return ok;
+    }
+
+    /** check_amount "confirm_price": the price written on the Confirm button of the dialog, against the reserve. */
+    private boolean checkConfirm(JSONObject s, String head) {
+        double[] h = pick(waitFor(s), "best");
+        if (h == null) {
+            say(head + ": confirm button not found -> not confirmed");
+            return false;
+        }
+        long[] dp = env.dialogPrice(h);
+        long p = dp[0] >= 0 && dp[0] % 1000 == 0 ? dp[0] : price;
+        long res = reserve();
+        String cur = dp[1] == 1 ? "gold" : dp[1] == 2 ? "elixir" : "?";
+        String ps = p < 0 ? "?" : String.valueOf(p);
+        if (dp[1] == 2 || res <= 0) {
+            say(head + ": dialog price " + ps + " in " + cur + " -> confirm");
+            return true;
+        }
+        long gold = amounts[0];                // the dialog hides the HUD: the amount read before
+        boolean ok = p >= 0 && gold >= 0 && gold - p >= res;
+        say(String.format(Locale.US, "%s: dialog price %s in %s, gold %s, keep %,d -> %s", head, ps, cur, gold < 0 ? "?" : String.valueOf(gold), res, ok ? "confirm" : "REFUSED"));
+        return ok;
+    }
+
+    private boolean checkColour(JSONObject s, String head) {
         double[] h = pick(waitFor(s), s.optString("pick", "best"));
         String name = s.optString("resource", "gold");
-        if (s.optBoolean("requireRow")) {                       // only the currency of the row that was tapped
-            int want = name.equals("gold") ? 1 : name.equals("elixir") ? 2 : -1;
-            if (rowCurrency != want) {
-                say(head + ": the row tapped is not paid in " + name + ", skipped");
-                return false;
-            }
-        }
         if (h == null) {
             say(head + ": image not found, taken as not enough");
             return false;
@@ -501,21 +522,73 @@ final class FlowRunner {
             String reason = null;
             if (kind.equals("storage_full")) {
                 JSONArray res = t.optJSONArray("resources");
-                for (int i = 0; res != null && i < res.length() && reason == null; i++) {
-                    String r = res.optString(i);
-                    long[] st = env.storage(r);
-                    if (st == null || st[1] <= 0) {
-                        say(r + " storage: amount or capacity not readable");
-                        continue;
-                    }
-                    say(String.format(Locale.US, "%s storage: %,d / %,d", r, st[0], st[1]));
-                    if (st[0] >= st[1]) reason = r + " storage full";
+                List<String> full = new ArrayList<>();
+                for (int i = 0; res != null && i < res.length(); i++) {
+                    String name = res.optString(i);
+                    if (!name.equals("gold") && !name.equals("elixir")) continue;
+                    Boolean plein = storage(name, t.optDouble("percent", 100));
+                    if (plein != null && plein) full.add(name);
+                }
+                if (!full.isEmpty()) {
+                    fullSet = new java.util.HashSet<>(full);
+                    reason = String.join(" and ", full) + " storage full";
                 }
             } else {
                 reason = "every " + t.optInt("minutes", 30) + " min";
             }
             if (reason != null) runAndFollow(f, reason);
         }
+    }
+
+    /** Is the storage of this resource full? The amount on the HUD is compared with the capacity the game shows (the
+     *  "Max." line of the panel that opens when the bar is tapped). null when something could not be read. */
+    private Boolean storage(String resource, double percent) {
+        int i = resource.equals("gold") ? 0 : 1;
+        long amount = -2;
+        for (int attempt = 0; attempt < 3; attempt++) {             // the HUD can be hidden for a moment
+            amount = env.hud()[i];
+            if (amount != -2) break;
+            env.sleep(0.7);
+        }
+        if (amount == -2) {
+            say(resource + ": resource bar not found on the screen (is the village shown?)");
+            return null;
+        }
+        if (amount < 0) {
+            say(resource + ": amount not readable on the bar");
+            return null;
+        }
+        double[] known = capacity.get(resource);
+        if (known != null && env.now() - known[1] < CAPACITY_MAX_AGE && amount < CAPACITY_SKIP * known[0]) {
+            say(String.format(Locale.US, "%s: %,d / %,d (%.0f%%)", resource, amount, (long) known[0], amount * 100.0 / known[0]));
+            return false;                                           // a capacity only grows: it cannot be full
+        }
+        int[] bar = env.barPoint(resource);
+        if (bar == null) return null;
+        int[] sz = env.size();
+        env.tap(bar[0], bar[1]);                                    // the panel with Max. opens under the bar
+        long cap = -2;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            env.sleep(0.7);
+            cap = env.panel(resource);
+            if (cap != -2) break;
+        }
+        if (cap < 0) say(resource + ": capacity not readable (the info panel did not open or is unclear)");
+        for (int attempt = 0; attempt < 2; attempt++) {             // close the panel: tap the bar again, then an empty spot
+            if (env.panel(resource) == -2) break;
+            if (attempt == 0) env.tap(bar[0], bar[1]);
+            else env.tap((int) (sz[0] * 0.5), (int) (sz[1] * 0.04));
+            env.sleep(0.6);
+        }
+        if (cap < 0) return null;
+        if (cap < amount) {
+            say(String.format(Locale.US, "%s: capacity %,d is below the amount %,d: misread, ignored", resource, cap, amount));
+            return null;
+        }
+        capacity.put(resource, new double[]{cap, env.now()});
+        boolean full = amount >= cap * percent / 100.0;
+        say(String.format(Locale.US, "%s: %,d / %,d (%.0f%%)%s", resource, amount, cap, amount * 100.0 / cap, full ? " -> FULL" : ""));
+        return full;
     }
 
     private void runAndFollow(JSONObject f, String reason) {

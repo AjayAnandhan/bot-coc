@@ -42,7 +42,6 @@ final class FlowStore {
             new Action("wait_image", "Wait for an image", "Waits until a button or screen shows up.", true),
             new Action("if_image", "If an image is on screen", "Goes one way if the image is found, another way if not.", true),
             new Action("scroll_find", "Scroll until an image is found", "Scrolls a list until the image appears (e.g. the wall segments).", true),
-            new Action("scroll_top", "Scroll a list back to the top", "Swipes the list down until it stops moving, so the next search starts from the first row.", false),
             new Action("check_amount", "Check if a resource is enough", "Brighter amount = enough, darker or red = not enough.", true),
             new Action("tap_point", "Tap a position", "Taps a fixed point, given as a percentage of the screen.", false),
             new Action("swipe", "Swipe", "Drags from one point to another.", false),
@@ -69,7 +68,9 @@ final class FlowStore {
     static final String[][] VILLAGES = {{"any", "Any village"}, {"home", "Home village"}, {"builder", "Builder Base"}};
     static final String[][] RESOURCES = {{"gold", "Gold"}, {"elixir", "Elixir"}, {"dark", "Dark Elixir"}};
     static final String[][] DIRECTIONS = {{"down", "Down"}, {"up", "Up"}, {"left", "Left"}, {"right", "Right"}};
-    static final String[][] METHODS = {{"brightness", "Bright enough = affordable"}, {"red_text", "Not red = affordable"}};
+    static final String[][] METHODS = {{"brightness", "Bright enough = affordable"}, {"red_text", "Not red = affordable"},
+            {"numbers", "Amounts: can the resource pay the row price (keeps the gold reserve)"},
+            {"confirm_price", "Confirm dialog: its price against the gold reserve"}};
     static final String[][] PICKS = {{"best", "The best match"}, {"top", "The top-most match"}, {"bottom", "The bottom-most match"},
             {"left", "The left-most match"}, {"right", "The right-most match"}};
     static final String[][] ROUTINES = {
@@ -125,8 +126,7 @@ final class FlowStore {
         root = r;
         sanitize();
         boolean ajoute = seed();
-        boolean migre = migrate();
-        if (cree || dirty || ajoute || migre) save();
+        if (cree || dirty || ajoute) save();
     }
 
     /** Ready-made flows that are not built-in (like the wall upgrade) are added once: a flow you delete
@@ -141,7 +141,11 @@ final class FlowStore {
             for (int i = 0; d != null && i < d.length(); i++) {
                 JSONObject m = d.optJSONObject(i);
                 if (m == null || deja.contains(m.optString("id"))) continue;
-                if (flow(m.optString("id")) == null) flows().put(copy(m));
+                if (flow(m.optString("id")) == null) {
+                    flows().put(copy(m));
+                    JSONObject old = m.optString("replaces").isEmpty() ? null : flow(m.optString("replaces"));
+                    if (old != null) old.put("enabled", false);      // the flow it replaces is kept (your images) but switched off
+                }
                 deja.add(m.optString("id"));
                 change = true;
             }
@@ -149,31 +153,6 @@ final class FlowStore {
                 root.put("seeded", new JSONArray(deja));
                 sanitize();
             }
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
-        }
-        return change;
-    }
-
-    /** A ready-made flow that was corrected (higher "rev" in the defaults) replaces the older copy saved on the phone;
-     *  the Enabled switch is kept. Flows without a "rev" in the defaults are never touched. */
-    private boolean migrate() {
-        boolean change = false;
-        try {
-            JSONArray d = defaults.optJSONArray("flows"), fl = flows();
-            for (int i = 0; d != null && i < d.length(); i++) {
-                JSONObject m = d.optJSONObject(i);
-                if (m == null || m.optInt("rev", 0) <= 0) continue;
-                for (int k = 0; k < fl.length(); k++) {
-                    JSONObject f = fl.optJSONObject(k);
-                    if (f == null || !f.optString("id").equals(m.optString("id")) || f.optInt("rev", 0) >= m.optInt("rev")) continue;
-                    JSONObject neuf = copy(m);
-                    neuf.put("enabled", f.optBoolean("enabled", true));
-                    fl.put(k, neuf);
-                    change = true;
-                }
-            }
-            if (change) sanitize();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -505,7 +484,7 @@ final class FlowStore {
                 return o == null ? "After another flow (not chosen)" : "After \u201c" + o.optString("name") + "\u201d";
             }
             case "storage_full":
-                return "When " + resourcesText(t.optJSONArray("resources")) + " storage is full (amount = capacity)";
+                return "When " + resourcesText(t.optJSONArray("resources")) + " storage is " + t.optInt("percent", 100) + "% full";
             case "unknown_screen":
                 return "When the screen is unknown for " + t.optInt("seconds", 20) + " s";
             case "interval":
@@ -612,7 +591,7 @@ final class FlowStore {
         }
         t.put("resources", rn);
         t.remove("amount");
-        t.remove("percent");                                    // the bot now compares the amount with the capacity the game shows
+        t.put("percent", clamp(t.optInt("percent", 100), 50, 100));
         t.put("minutes", clamp(t.optInt("minutes", 30), 1, 1440));
         t.put("seconds", clamp(t.optInt("seconds", 20), 1, 3600));
         JSONObject rp = f.optJSONObject("repeat");
@@ -623,12 +602,11 @@ final class FlowStore {
         rp.put("mode", pick(rp.optString("mode"), REPEATS));
         rp.put("count", clamp(rp.optInt("count", 1), 1, 9999));
         if (!f.has("pauseOthers")) f.put("pauseOthers", true);
+        f.put("goldReserve", Math.max(0, Math.min(1_000_000_000L, f.optLong("goldReserve", 0))));
         String fin = f.optString("onFinish", "resume");
         f.put("onFinish", fin.isEmpty() ? "resume" : fin);
         f.put("maxMinutes", clamp(f.optInt("maxMinutes", 0), 0, 1440));
         f.put("cooldown", clamp(f.optInt("cooldown", 0), 0, 1440));
-        f.put("keepGold", Math.max(0, Math.min(1_000_000_000L, f.optLong("keepGold", 0))));
-        f.put("rev", Math.max(0, f.optInt("rev", 0)));
         JSONArray st = f.optJSONArray("steps");
         if (st == null) {
             st = new JSONArray();
@@ -721,9 +699,8 @@ final class FlowStore {
         s.put("scrollPct", clamp(s.optInt("scrollPct", 30), 5, 90));
         s.put("pick", pick(s.optString("pick"), PICKS));
         s.put("affordableOnly", s.optBoolean("affordableOnly", false));
-        s.put("skipTried", s.optBoolean("skipTried", false));
-        s.put("requireRow", s.optBoolean("requireRow", false));
-        s.remove("afterLast");                                  // replaced by skipTried (a screen position is lost when the list scrolls)
+        s.put("afterLast", s.optBoolean("afterLast", false));
+        s.put("preferFull", s.optBoolean("preferFull", true));
         s.put("key", s.optString("key", ""));
         s.put("textSpan", Math.max(1, Math.min(12, s.optDouble("textSpan", 5.2))));
     }
