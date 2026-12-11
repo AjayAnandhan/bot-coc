@@ -528,27 +528,44 @@ final class Lecture {
         }
         double hMin = 0.042 * img.h, hMax = 0.085 * img.h;
         List<int[]> g = blobs(gold, zone.w, zone.h, hMin, hMax), e = blobs(elix, zone.w, zone.h, hMin, hMax);
-        if (!g.isEmpty()) {
-            int[] b = g.get(0);
-            for (int[] q : g) if (q[1] < b[1] || (q[1] == b[1] && q[0] > b[0])) b = q;
-            res.put("gold", new Icon("gold", ox + b[0], b[1], ox + b[0] + b[2], b[1] + b[3]));
-        }
-        if (!e.isEmpty()) {
-            List<int[]> good = new ArrayList<>();
-            Icon gi = res.get("gold");
-            if (gi != null) {
-                for (int[] q : e) {
-                    double dy = q[1] + q[3] / 2.0 - gi.cy();
-                    if (Math.abs((ox + q[0] + q[2]) - gi.x1) <= 0.4 * gi.h() && dy >= 1.1 * gi.h() && dy <= 1.7 * gi.h()) good.add(q);
+        // 1. a gold and an elixir icon on the same column, one bar apart (the normal case)
+        g.sort((p, q) -> p[1] != q[1] ? Integer.compare(p[1], q[1]) : Integer.compare(q[0], p[0]));
+        e.sort((p, q) -> Integer.compare(p[1], q[1]));
+        for (int[] gb : g) {
+            for (int[] eb : e) {
+                double dy = (eb[1] + eb[3] / 2.0) - (gb[1] + gb[3] / 2.0);
+                if (Math.abs((gb[0] + gb[2]) - (eb[0] + eb[2])) <= 0.4 * gb[3] && dy >= 1.1 * gb[3] && dy <= 1.7 * gb[3]) {
+                    res.put("gold", new Icon("gold", ox + gb[0], gb[1], ox + gb[0] + gb[2], gb[1] + gb[3]));
+                    res.put("elixir", new Icon("elixir", ox + eb[0], eb[1], ox + eb[0] + eb[2], eb[1] + eb[3]));
+                    return res;
                 }
-            } else {
-                good.addAll(e);
             }
-            if (!good.isEmpty()) {
-                int[] b = good.get(0);
-                for (int[] q : good) if (q[1] < b[1]) b = q;
-                res.put("elixir", new Icon("elixir", ox + b[0], b[1], ox + b[0] + b[2], b[1] + b[3]));
+        }
+        // 2. only one of them was seen by colour (the other is blurred, hidden by a popup...): the icons are in the
+        //    right-most column of the screen, so the right-most blob is the icon and the other bar is one line away
+        String bestKey = null;
+        int[] best = null;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int[] b : pass == 0 ? g : e) {
+                if (ox + b[0] + b[2] < 0.88 * img.w) continue;
+                if (best == null || b[0] + b[2] > best[0] + best[2] || (b[0] + b[2] == best[0] + best[2] && b[1] < best[1])) {
+                    best = b;
+                    bestKey = pass == 0 ? "gold" : "elixir";
+                }
             }
+        }
+        if (best == null) return res;
+        Icon ic = new Icon(bestKey, ox + best[0], best[1], ox + best[0] + best[2], best[1] + best[3]);
+        res.put(bestKey, ic);
+        double h = ic.h();
+        if (bestKey.equals("elixir")) {
+            int hg = (int) Math.rint(0.93 * h);
+            int y0 = (int) Math.rint(ic.cy() - 1.26 * h - hg / 2.0);
+            res.put("gold", new Icon("gold", ic.x1 - hg, y0, ic.x1, y0 + hg));
+        } else {
+            int he = (int) Math.rint(1.08 * h);
+            int y0 = (int) Math.rint(ic.cy() + 1.36 * h - he / 2.0);
+            res.put("elixir", new Icon("elixir", ic.x1 - he, y0, ic.x1, y0 + he));
         }
         return res;
     }

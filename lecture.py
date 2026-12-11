@@ -215,19 +215,41 @@ def icones_ressources(img):
     or_ = _blobs((t >= 15) & (t <= 35) & (s > 140) & (v > 170), hmin, hmax)
     el = _blobs((t >= 135) & (t <= 170) & (s > 110) & (v > 120), hmin, hmax)
     res = {}
-    if or_:
-        x, y, w, h = min(or_, key=lambda b: (b[1], -b[0]))[:4]               # the top one
-        res["gold"] = Icone("gold", ox + x, oy + y, ox + x + w, oy + y + h)
-    if el:
-        if "gold" in res:
-            g = res["gold"]
-            bons = [b for b in el if abs((ox + b[0] + b[2]) - g.x1) <= 0.4 * g.h
-                    and 1.1 * g.h <= (oy + b[1] + b[3] / 2.0) - g.cy <= 1.7 * g.h]
-        else:
-            bons = list(el)
-        if bons:
-            x, y, w, h = min(bons, key=lambda b: b[1])[:4]
-            res["elixir"] = Icone("elixir", ox + x, oy + y, ox + x + w, oy + y + h)
+
+    def icone(cle, b):
+        return Icone(cle, ox + b[0], oy + b[1], ox + b[0] + b[2], oy + b[1] + b[3])
+
+    # 1. a gold and an elixir icon that sit on the same column, one bar apart (the normal case)
+    paire = None
+    for g in sorted(or_, key=lambda b: (b[1], -b[0])):
+        for e in sorted(el, key=lambda b: b[1]):
+            dy = (e[1] + e[3] / 2.0) - (g[1] + g[3] / 2.0)
+            if abs((g[0] + g[2]) - (e[0] + e[2])) <= 0.4 * g[3] and 1.1 * g[3] <= dy <= 1.7 * g[3]:
+                paire = (g, e)
+                break
+        if paire:
+            break
+    if paire:
+        res["gold"], res["elixir"] = icone("gold", paire[0]), icone("elixir", paire[1])
+        return res
+    # 2. only one of them was seen by colour (the other is blurred, hidden by a popup...): the icons are in the
+    #    right-most column of the screen, so the right-most blob is the icon and the other bar is one line away
+    ancres = [("gold", b) for b in or_ if ox + b[0] + b[2] >= 0.88 * W] + \
+             [("elixir", b) for b in el if ox + b[0] + b[2] >= 0.88 * W]
+    if not ancres:
+        return res
+    cle, b = max(ancres, key=lambda a: (a[1][0] + a[1][2], -a[1][1]))
+    ic = icone(cle, b)
+    res[cle] = ic
+    h = ic.h
+    if cle == "elixir":
+        hg = int(round(0.93 * h))
+        cy = ic.cy - 1.26 * h
+        res["gold"] = Icone("gold", ic.x1 - hg, int(round(cy - hg / 2.0)), ic.x1, int(round(cy - hg / 2.0)) + hg)
+    else:
+        he = int(round(1.08 * h))
+        cy = ic.cy + 1.36 * h
+        res["elixir"] = Icone("elixir", ic.x1 - he, int(round(cy - he / 2.0)), ic.x1, int(round(cy - he / 2.0)) + he)
     return res
 
 

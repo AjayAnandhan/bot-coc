@@ -784,7 +784,7 @@
         },
         {
           "id": "s9",
-          "name": "Check the price on the dialog (gold reserve)",
+          "name": "Read the price on the Confirm dialog, check the gold reserve (does not tap)",
           "action": "check_amount",
           "enabled": true,
           "image": {
@@ -818,7 +818,7 @@
         },
         {
           "id": "s10",
-          "name": "Confirm the upgrade",
+          "name": "Tap Confirm",
           "action": "tap_image",
           "enabled": true,
           "image": {
@@ -1390,7 +1390,7 @@
           },
           {
             "id": "s9",
-            "name": "Check the price on the dialog (gold reserve)",
+            "name": "Read the price on the Confirm dialog, check the gold reserve (does not tap)",
             "action": "check_amount",
             "enabled": true,
             "image": {
@@ -1424,7 +1424,7 @@
           },
           {
             "id": "s10",
-            "name": "Confirm the upgrade",
+            "name": "Tap Confirm",
             "action": "tap_image",
             "enabled": true,
             "image": {

@@ -564,7 +564,10 @@ final class FlowRunner {
             return false;                                           // a capacity only grows: it cannot be full
         }
         int[] bar = env.barPoint(resource);
-        if (bar == null) return null;
+        if (bar == null) {
+            say(resource + ": bar position not found, cannot open its info panel");
+            return null;
+        }
         int[] sz = env.size();
         env.tap(bar[0], bar[1]);                                    // the panel with Max. opens under the bar
         long cap = -2;
