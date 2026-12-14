@@ -233,7 +233,7 @@ VITESSE_PERIODE = 0.5        # s entre deux coups d'œil tant qu'il n'est pas su
 # Base des ouvriers (--nuit)
 COMPETENCE_TROUPES_APRES = 5.0   # compétence de chaque camp 5 s après sa pose…
 COMPETENCE_ECART = 2.0           # … et au moins 2 s entre deux compétences de camps
-UN_SEUL_POINT_NUIT = True        # Builder Base: tout est posé au MÊME endroit (False : réparti autour de la base)
+NB_POINTS_NUIT = 2                # Builder Base : tout est posé sur 2 endroits (1 : un seul ; 0 : réparti autour de la base)
 MARGES_NUIT = (1.5, 2.6, 3.7)    # pose tout autour de la base, à 1,5 case ; plus loin si c'est refusé
 PAS_CARTE_NUIT = 152 / 1080      # disposition des cartes de la barre (en fraction de la hauteur)
 LARGEUR_CARTE_NUIT = 132 / 1080
@@ -3820,10 +3820,9 @@ class CombatNuit:
             log(f"  pose ({'tout autour de la base' if passe == 0 else f'{marge:.1f} cases plus loin'}) : "
                 + ", ".join(c.decrire() for c in a_poser))
             heures, ou_pose = {}, {}
-            unique = min(points, key=lambda p: np.hypot(p[0] - 0.5 * self.w, p[1] - 0.80 * self.h)) \
-                if UN_SEUL_POINT_NUIT else None     # le point de l'anneau le plus proche du bas-centre
+            lieux = lieux_nuit(points, base["b"], self.w, self.h, NB_POINTS_NUIT) if NB_POINTS_NUIT else None
             for q, c in enumerate(a_poser):         # la carte, puis l'endroit où la poser
-                p = unique if unique is not None else points[int(((q + 0.5) / n + 0.37 * passe) * len(points)) % len(points)]
+                p = lieux[min(len(lieux) - 1, q * len(lieux) // n)] if lieux else points[int(((q + 0.5) / n + 0.37 * passe) * len(points)) % len(points)]
                 self.tel.toucher(c.point(self.h), p, ecart=0.05)
                 heures[c.rang], ou_pose[c.rang] = time.monotonic(), p
             time.sleep(0.7)
@@ -3932,6 +3931,20 @@ class CombatNuit:
             if not self.competences and not self.abandon:
                 self.vitesse.guetter(self.debut)      # ×4 seulement quand plus rien n'est à l'heure
         raise Bloque("combat de plus de 7 minutes ?")
+
+
+def lieux_nuit(points, b, w, h, k):
+    """Les endroits où tout est posé : points de l'anneau les plus proches du bas de l'écran, à gauche
+    et à droite (un seul : bas-centre). Le 2e est à 3 cases au moins du 1er."""
+    ancres = [(0.5, 0.80)] if k <= 1 else [(0.30, 0.80), (0.70, 0.80)]
+    r = []
+    for i, (ax, ay) in enumerate(ancres):
+        ok = [p for p in points if i == 0 or np.hypot(p[0] - r[0][0], p[1] - r[0][1]) >= 3 * b]
+        if ok:
+            r.append(min(ok, key=lambda p: np.hypot(p[0] - ax * w, p[1] - ay * h)))
+        else:
+            r.append(max(points, key=lambda p: np.hypot(p[0] - r[0][0], p[1] - r[0][1])))
+    return r
 
 
 def annoter_nuit(ecran, barre, zones, base, anneau):
