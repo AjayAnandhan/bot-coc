@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** The phone, as the flow runner sees it: looks for images with the bot's own template matching
- *  (Gabarits.comparer), reads prices with FlowVision and numbers with Lecture, taps and swipes through the accessibility
+ *  (Gabarits.comparer), reads prices and bars with FlowVision, taps and swipes through the accessibility
  *  service. */
 final class FlowEnv implements FlowRunner.Env {
     private static final double[] SCALES = {1.0, 0.93, 1.07, 0.86, 1.15, 0.8, 1.25};
@@ -103,63 +103,19 @@ final class FlowEnv implements FlowRunner.Env {
         return FlowVision.brightShare(last.p, last.w, last.h, x0, y0, x1, y1, level);
     }
 
-    private java.util.List<Lecture.Glyph> models;
-
-    private java.util.List<Lecture.Glyph> models() {
-        if (models == null) models = Lecture.models(Chiffres.modeles());
-        return models;
-    }
-
-    private Lecture.Pic pic() {
-        return new Lecture.Pic(last.p, last.w, last.h);
-    }
-
     @Override
-    public long[] hud() {
-        capture();
-        return hudLast();
-    }
-
-    @Override
-    public long[] hudLast() {
-        long[] out = {-2, -2};
-        if (last == null) return out;
-        Lecture.Pic p = pic();
-        Map<String, Lecture.Icon> icons = Lecture.icons(p);
-        String[] keys = {"gold", "elixir"};
-        for (int i = 0; i < 2; i++) {
-            Lecture.Icon ic = icons.get(keys[i]);
-            if (ic != null) out[i] = Lecture.amount(p, ic, models());
+    public double barPercent(String resource) {
+        String ref = resource.equals("gold") ? "flows/hud_coin" : resource.equals("elixir") ? "flows/hud_drop" : null;
+        if (ref == null) return -1;
+        try {
+            JSONObject im = new JSONObject().put("kind", "builtin").put("ref", ref).put("srcH", 592);
+            List<double[]> hits = find(im, new double[]{50, 0, 100, 30}, 0.72);
+            if (hits.isEmpty()) return -1;
+            double[] h = hits.get(0);
+            return FlowVision.barPercent(last.p, last.w, last.h, (int) h[0], (int) h[1], (int) h[2], (int) h[3], resource);
+        } catch (org.json.JSONException e) {
+            return -1;
         }
-        return out;
-    }
-
-    @Override
-    public int[] barPoint(String resource) {
-        if (last == null) return null;
-        Lecture.Icon ic = Lecture.icons(pic()).get(resource);
-        return ic == null ? null : new int[]{(int) (ic.left() - 2.0 * ic.h()), (int) ic.cy()};
-    }
-
-    @Override
-    public long panel(String resource) {
-        capture();
-        Lecture.Pic p = pic();
-        Lecture.Icon ic = Lecture.icons(p).get(resource);
-        if (ic == null || !Lecture.popupShown(p, ic)) return -2;
-        return Lecture.capacity(p, ic, models());
-    }
-
-    @Override
-    public long[] rowPrice(double[] h) {
-        if (last == null) return new long[]{-1, -1};
-        return Lecture.rowPrice(pic(), (int) h[0], (int) h[1], (int) h[2], (int) h[3], models());
-    }
-
-    @Override
-    public long[] dialogPrice(double[] h) {
-        if (last == null) return new long[]{-1, 0};
-        return Lecture.dialogPrice(pic(), (int) h[0], (int) h[1], (int) h[2], (int) h[3], models());
     }
 
     @Override

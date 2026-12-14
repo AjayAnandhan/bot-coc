@@ -68,9 +68,7 @@ final class FlowStore {
     static final String[][] VILLAGES = {{"any", "Any village"}, {"home", "Home village"}, {"builder", "Builder Base"}};
     static final String[][] RESOURCES = {{"gold", "Gold"}, {"elixir", "Elixir"}, {"dark", "Dark Elixir"}};
     static final String[][] DIRECTIONS = {{"down", "Down"}, {"up", "Up"}, {"left", "Left"}, {"right", "Right"}};
-    static final String[][] METHODS = {{"brightness", "Bright enough = affordable"}, {"red_text", "Not red = affordable"},
-            {"numbers", "Amounts: can the resource pay the row price (keeps the gold reserve)"},
-            {"confirm_price", "Confirm dialog: its price against the gold reserve"}};
+    static final String[][] METHODS = {{"brightness", "Bright enough = affordable"}, {"red_text", "Not red = affordable"}};
     static final String[][] PICKS = {{"best", "The best match"}, {"top", "The top-most match"}, {"bottom", "The bottom-most match"},
             {"left", "The left-most match"}, {"right", "The right-most match"}};
     static final String[][] ROUTINES = {
@@ -141,11 +139,7 @@ final class FlowStore {
             for (int i = 0; d != null && i < d.length(); i++) {
                 JSONObject m = d.optJSONObject(i);
                 if (m == null || deja.contains(m.optString("id"))) continue;
-                if (flow(m.optString("id")) == null) {
-                    flows().put(copy(m));
-                    JSONObject old = m.optString("replaces").isEmpty() ? null : flow(m.optString("replaces"));
-                    if (old != null) old.put("enabled", false);      // the flow it replaces is kept (your images) but switched off
-                }
+                if (flow(m.optString("id")) == null) flows().put(copy(m));
                 deja.add(m.optString("id"));
                 change = true;
             }
@@ -484,7 +478,7 @@ final class FlowStore {
                 return o == null ? "After another flow (not chosen)" : "After \u201c" + o.optString("name") + "\u201d";
             }
             case "storage_full":
-                return "When " + resourcesText(t.optJSONArray("resources")) + " storage is " + t.optInt("percent", 100) + "% full";
+                return "When " + resourcesText(t.optJSONArray("resources")) + " storage is " + t.optInt("percent", 98) + "% full";
             case "unknown_screen":
                 return "When the screen is unknown for " + t.optInt("seconds", 20) + " s";
             case "interval":
@@ -591,7 +585,7 @@ final class FlowStore {
         }
         t.put("resources", rn);
         t.remove("amount");
-        t.put("percent", clamp(t.optInt("percent", 100), 50, 100));
+        t.put("percent", clamp(t.optInt("percent", 98), 50, 100));
         t.put("minutes", clamp(t.optInt("minutes", 30), 1, 1440));
         t.put("seconds", clamp(t.optInt("seconds", 20), 1, 3600));
         JSONObject rp = f.optJSONObject("repeat");
@@ -602,7 +596,6 @@ final class FlowStore {
         rp.put("mode", pick(rp.optString("mode"), REPEATS));
         rp.put("count", clamp(rp.optInt("count", 1), 1, 9999));
         if (!f.has("pauseOthers")) f.put("pauseOthers", true);
-        f.put("goldReserve", Math.max(0, Math.min(1_000_000_000L, f.optLong("goldReserve", 0))));
         String fin = f.optString("onFinish", "resume");
         f.put("onFinish", fin.isEmpty() ? "resume" : fin);
         f.put("maxMinutes", clamp(f.optInt("maxMinutes", 0), 0, 1440));
@@ -700,7 +693,6 @@ final class FlowStore {
         s.put("pick", pick(s.optString("pick"), PICKS));
         s.put("affordableOnly", s.optBoolean("affordableOnly", false));
         s.put("afterLast", s.optBoolean("afterLast", false));
-        s.put("preferFull", s.optBoolean("preferFull", true));
         s.put("key", s.optString("key", ""));
         s.put("textSpan", Math.max(1, Math.min(12, s.optDouble("textSpan", 5.2))));
     }

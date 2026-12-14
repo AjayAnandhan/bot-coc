@@ -298,10 +298,10 @@ public final class FlowEditorActivity extends Activity {
                     afficher();
                 }), haut(2));
             }
-            c.addView(Ui.champ(this, "Counts as full from (% of the capacity, 100 = exactly full)", String.valueOf(t.optInt("percent", 100)), "100", Ui.NOMBRE,
-                    v -> ecrire(t, "percent", FlowStore.clamp(entier(v, 100), 50, 100))), haut(10));
+            c.addView(Ui.champ(this, "Counts as full from (% of the bar)", String.valueOf(t.optInt("percent", 98)), "98", Ui.NOMBRE,
+                    v -> ecrire(t, "percent", FlowStore.clamp(entier(v, 98), 50, 100))), haut(10));
             TextView h = Ui.texte(this, 12, Ui.DOUX, false);
-            h.setText("After every attack the bot reads the amount on the gold and elixir bars, then taps the bar to read the capacity (the Max. line) the game shows. Full means the amount reaches the capacity.");
+            h.setText("The bot looks at the gold and elixir bars at the top right of the village, between two attacks.");
             c.addView(h, haut(6));
         }
         if (type.equals("unknown_screen")) {
@@ -318,8 +318,6 @@ public final class FlowEditorActivity extends Activity {
             c.addView(Ui.champ(this, "Wait this long before it can start again (minutes, 0 = no wait)", String.valueOf(f.optInt("cooldown")), "0", Ui.NOMBRE,
                     v -> ecrire(f, "cooldown", FlowStore.clamp(entier(v, 0), 0, 1440))), haut(10));
         }
-        c.addView(Ui.champ(this, "Gold to keep in reserve (0 = none): steps that spend gold leave at least this much", String.valueOf(f.optLong("goldReserve")), "0", Ui.NOMBRE,
-                v -> ecrire(f, "goldReserve", Math.max(0L, Math.min(1_000_000_000L, longue(v, 0))))), haut(10));
         c.addView(Ui.champ(this, "Stop it after (minutes, 0 = no limit)", String.valueOf(f.optInt("maxMinutes")), "0", Ui.NOMBRE,
                 v -> ecrire(f, "maxMinutes", FlowStore.clamp(entier(v, 0), 0, 1440))), haut(10));
         bloc("When to run", c);
@@ -619,7 +617,7 @@ public final class FlowEditorActivity extends Activity {
                 c.addView(Ui.interrupteur(this, "Tap it once found", st.optBoolean("tapFound"), on -> ecrire(st, "tapFound", on)), haut(10));
                 c.addView(Ui.interrupteur(this, "Continue below the row tapped before (try the next row down)", st.optBoolean("afterLast"),
                         on -> ecrire(st, "afterLast", on)), haut(6));
-                c.addView(Ui.interrupteur(this, "Only rows that can be paid (prices read; the gold reserve of the flow is kept)", st.optBoolean("affordableOnly"),
+                c.addView(Ui.interrupteur(this, "Only rows whose price is not red (affordable)", st.optBoolean("affordableOnly"),
                         on -> ecrire(st, "affordableOnly", on)), haut(6));
                 break;
             case "check_amount":
@@ -635,12 +633,9 @@ public final class FlowEditorActivity extends Activity {
                             afficher();
                         }), haut(10));
                 if (st.optString("method").equals("brightness")) curseur(c, st, "Brightness level that counts as bright", "brightness", 0, 100, "");
-                if (st.optString("method").equals("numbers") && st.optString("resource").equals("gold"))
-                    c.addView(Ui.interrupteur(this, "Use the other resource first when it is the full storage and can pay", st.optBoolean("preferFull", true),
-                            on -> ecrire(st, "preferFull", on)), haut(6));
                 curseurMatch(c, st);
                 TextView h = Ui.texte(this, 12, Ui.DOUX, false);
-                h.setText("The bot finds this image (the coin or drop next to a price), then reads the price text to its left: white means you have enough, red means you do not (the game\u2019s own colours). The brightness method is for other buttons that grey out. The Amounts method uses the price read in the list and the amounts on the resource bars; the Confirm dialog method checks the price written on the dialog before the upgrade is confirmed.");
+                h.setText("The bot finds this image (the coin or drop next to a price), then reads the price text to its left: white means you have enough, red means you do not (the game\u2019s own colours). The brightness method is for other buttons that grey out.");
                 c.addView(h, haut(8));
                 break;
             case "tap_point":

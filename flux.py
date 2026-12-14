@@ -17,13 +17,11 @@ from urllib.parse import unquote, urlparse
 import cv2
 import numpy as np
 
-import lecture
-
 SCALES = (1.0, 0.93, 1.07, 0.86, 1.15, 0.8, 1.25)
 MAX_STEPS = 400            # steps in one run: a flow that loops through its links is stopped
 RED_SHARE_MAX = 0.50       # a price whose text is more than half red is "not enough" (white text ~0-35 %, red text 70-100 %)
-CAPACITY_MAX_AGE = 3600    # a storage capacity read in the game stays valid this long (seconds)
-CAPACITY_SKIP = 0.90       # below this share of the known capacity, the storage cannot be full: no need to tap the bar
+LEFT_OF_BAR = 5.2          # length of a resource bar, in widths of its icon
+SAMPLES = {"gold": "flows/hud_coin", "elixir": "flows/hud_drop"}
 
 
 class Hit:
@@ -118,6 +116,32 @@ def bright_pixels(img, x0, y0, x1, y1, level):
     return float((g >= level * 2.55).mean())
 
 
+def _fill_mask(key, r, g, b):
+    if key == "gold":
+        return r >= 200 and g >= 160 and b <= 90
+    return r >= 170 and b >= 170 and g <= 130 and r - g >= 60        # elixir
+
+
+def bar_percent(img, hit, key):
+    """How full a resource bar is, in %: its coloured fill grows from the icon towards the left."""
+    length = LEFT_OF_BAR * hit.w
+    best = 0.0
+    for fy in (0.78, 0.88):
+        row = min(img.shape[0] - 1, int(hit.y + fy * hit.h))
+        left = max(0, int(hit.x - length))
+        run = 0
+        for x in range(left, hit.x):
+            b, g, r = (int(v) for v in img[row, x])
+            if _fill_mask(key, r, g, b):
+                run += 1
+                if run >= 3:
+                    best = max(best, min(100.0, (hit.x - (x - 2)) / length * 100))
+                    break
+            else:
+                run = 0
+    return best
+
+
 def screens_differ(a, b, zone):
     x0, y0, x1, y1 = zone_px(a, zone)
     ga = cv2.resize(cv2.cvtColor(a[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY), (48, 48), interpolation=cv2.INTER_AREA)
@@ -146,11 +170,6 @@ class Flux:
         self.t_inconnu = 0.0
         self.deja_dit = False
         self.derniere_ligne = None         # y of the list row tapped last (to continue below it)
-        self.flow_actuel = None            # the flow being run (its goldReserve is read by the steps)
-        self.prix_courant = None           # price of the list row picked last, read on the screen (None = unknown)
-        self.montants_courants = {}        # gold / elixir read on the HUD when that row was picked
-        self.capacite = {}                 # resource -> (capacity read in the game, when)
-        self.pleins = set()                # the resources found full by the last storage check
         self.repos_dit = False
         self.stop_demande = False          # a flow finished with "stop the bot"
         self.force_attaque = False         # a built-in attack flow started by hand ignores its Enabled switch
@@ -220,32 +239,6 @@ class Flux:
         """The cost text of a list row sits right of / under the row label."""
         return price_state(img, hit.x + 0.9 * hit.w, hit.y + 0.95 * hit.h, hit.x + 6.0 * hit.w, hit.y + 2.15 * hit.h)
 
-    # --- numbers read on the screen (amounts, prices)
-    def glyphes_dir(self):
-        return self.templates / "glyphes"
-
-    def reserve(self):
-        """Gold the flow being run must never spend (its \"goldReserve\" setting)."""
-        try:
-            return max(0, int((self.flow_actuel or {}).get("goldReserve", 0)))
-        except (TypeError, ValueError):
-            return 0
-
-    def lire_montants(self, img):
-        """{'gold': n, 'elixir': n} shown on the HUD of this frame (a resource that cannot be read is missing)."""
-        res = {}
-        for cle, ic in lecture.icones_ressources(img).items():
-            v = lecture.lire_montant(img, ic, self.glyphes_dir())
-            if v is not None:
-                res[cle] = v
-        return res
-
-    @staticmethod
-    def peut_payer(prix, montants, reserve):
-        """(with gold, with elixir): gold must keep `reserve` after paying, elixir has no reserve."""
-        g, e = montants.get("gold"), montants.get("elixir")
-        return (g is not None and g - prix >= reserve), (e is not None and e >= prix)
-
     # --- running a flow
     def lancer(self, tel, flow, raison="manual", profondeur=0):
         nom = flow.get("name", "?")
@@ -273,8 +266,6 @@ class Flux:
     def une_fois(self, tel, flow, profondeur, t0, maxi):
         steps = flow.get("steps", [])
         self.derniere_ligne = None
-        self.flow_actuel = flow
-        self.prix_courant, self.montants_courants = None, {}
         index = {s["id"]: i for i, s in enumerate(steps)}
         i, faits = 0, 0
         while i < len(steps):
@@ -388,28 +379,16 @@ class Flux:
         zone = s.get("zone", [0, 0, 100, 100])
 
         self.deja_dit = False
-        infos = {}                                           # row position -> (price, HUD amounts) read for it
 
         def trouver():
             ecran = tel.capture()
             img = ecran.img
             hits = find_all(img, tpl, self.echelle(info, img), zone, s.get("match", 0.8))
             if s.get("affordableOnly"):
-                montants = self.lire_montants(img)
-                reserve = self.reserve()
                 bons = []
                 for hh in hits:
-                    prix, _ = lecture.lire_prix_ligne(img, hh, self.glyphes_dir())
-                    if prix is not None and prix % 1000:
-                        prix = None                          # a misread: prices are round numbers
-                    if prix is not None and montants:        # decided on the numbers
-                        g_ok, e_ok = self.peut_payer(prix, montants, reserve)
-                        ok = g_ok or e_ok
-                    else:                                    # numbers unreadable: the colour of the price
-                        _, _, part = self.prix_ligne(img, hh, s)
-                        ok = part is not None and part <= RED_SHARE_MAX
-                    infos[(hh.x, hh.y)] = (prix, montants)
-                    if ok:
+                    _, _, part = self.prix_ligne(img, hh, s)
+                    if part is not None and part <= RED_SHARE_MAX:
                         bons.append(hh)
                 if hits and not bons and not self.deja_dit:
                     self.dire(f"{entete}: {len(hits)} row(s) seen, none affordable")
@@ -449,69 +428,13 @@ class Flux:
             return False
         self.dire(f"{entete}: found after {n} scroll(s) at ({h0.cx}, {h0.cy}) score {h0.score:.2f}")
         self.derniere_ligne = h0.cy
-        if s.get("affordableOnly"):
-            self.prix_courant, self.montants_courants = infos.get((h0.x, h0.y), (None, {}))
-            m = self.montants_courants
-            self.dire(f"{entete}: price {self.prix_courant if self.prix_courant is not None else '?'}, "
-                      f"gold {m.get('gold', '?')}, elixir {m.get('elixir', '?')}, reserve {self.reserve()} gold")
         if s.get("tapFound"):
             tel.toucher((h0.cx, h0.cy))
             self.dire(f"{entete}: tapped it")
         return True
 
     def verifier(self, tel, s, entete):
-        """check_amount. method "numbers": can the resource pay the price of the row picked (with the gold
-        reserve)? "confirm_price": the price written on the Confirm button of the dialog, against the reserve.
-        Otherwise the icon next to a price is found and the colour of its text (white / red) tells."""
-        if s.get("method") == "numbers":
-            return self.verifier_nombres(tel, s, entete)
-        if s.get("method") == "confirm_price":
-            return self.verifier_confirmation(tel, s, entete)
-        return self.verifier_couleur(tel, s, entete)
-
-    def verifier_nombres(self, tel, s, entete):
-        nom = s.get("resource", "gold")
-        mont = self.lire_montants(tel.capture().img) or self.montants_courants
-        self.montants_courants = mont
-        prix, reserve = self.prix_courant, (self.reserve() if nom == "gold" else 0)
-        if mont.get(nom) is None or (nom == "gold" and reserve and mont.get("gold") is None):
-            self.dire(f"{entete}: {nom} amount not readable -> not enough")
-            return False
-        if prix is None:                                     # price unknown: the colour decides, the dialog checks the reserve
-            self.dire(f"{entete}: price not read, using the colour of the button")
-            return self.verifier_couleur(tel, s, entete)
-        ok = mont[nom] - prix >= reserve
-        if nom == "gold" and ok and s.get("preferFull", True):
-            e = mont.get("elixir")
-            if "elixir" in self.pleins and "gold" not in self.pleins and e is not None and e >= prix:
-                self.dire(f"{entete}: elixir is the full storage and can pay: elixir first")
-                return False
-        self.dire(f"{entete}: {nom} {mont[nom]:,} - price {prix:,} = {mont[nom] - prix:,} "
-                  f"(keep {reserve:,}) -> {'enough' if ok else 'not enough'}")
-        return ok
-
-    def verifier_confirmation(self, tel, s, entete):
-        img, hits = self.attendre(tel, s)
-        h = self.choisir(hits, "best")
-        if h is None:
-            self.dire(f"{entete}: confirm button not found -> not confirmed")
-            return False
-        prix, monnaie = lecture.lire_prix_dialogue(img, h, self.glyphes_dir())
-        if prix is not None and prix % 1000:
-            prix = None
-        if prix is None:
-            prix = self.prix_courant
-        reserve = self.reserve()
-        if monnaie == "elixir" or reserve <= 0:
-            self.dire(f"{entete}: dialog price {prix if prix is not None else '?'} in {monnaie or '?'} -> confirm")
-            return True
-        gold = self.montants_courants.get("gold")           # the dialog hides the HUD: the amount read before
-        ok = prix is not None and gold is not None and gold - prix >= reserve
-        self.dire(f"{entete}: dialog price {prix if prix is not None else '?'} in {monnaie or '?'}, gold "
-                  f"{gold if gold is not None else '?'}, keep {reserve:,} -> {'confirm' if ok else 'REFUSED'}")
-        return ok
-
-    def verifier_couleur(self, tel, s, entete):
+        """check_amount: finds the icon next to a price, then looks whether the price text is white or red."""
         img, hits = self.attendre(tel, s)
         h = self.choisir(hits, s.get("pick", "best"))
         if h is None:
@@ -585,56 +508,15 @@ class Flux:
         v = flow.get("village", "any")
         return v == "any" or (v == "builder") == bool(self.nuit)
 
-    def stockage(self, tel, ressource, pourcent):
-        """Is the storage of this resource full? The amount on the HUD is compared with the capacity the game
-        shows (the "Max." line of the panel that opens when the bar is tapped). True / False, None when
-        something could not be read."""
-        glyphes = self.glyphes_dir()
-        ic = None
-        for essai in range(3):                               # the HUD can be hidden for a moment (animation, popup)
-            img = tel.capture().img
-            ic = lecture.icones_ressources(img).get(ressource)
-            if ic is not None:
-                break
-            time.sleep(0.7)
-        if ic is None:
-            self.dire(f"{ressource}: resource bar not found on the screen (is the village shown?)")
+    def barre(self, tel, ressource):
+        tpl = cv2.imread(str(self.templates / (SAMPLES[ressource] + ".png")))
+        if tpl is None:
             return None
-        montant = lecture.lire_montant(img, ic, glyphes)
-        if montant is None:
-            self.dire(f"{ressource}: amount not readable on the bar")
+        img = tel.capture().img
+        hits = find_all(img, tpl, img.shape[0] / 592.0, (50, 0, 100, 30), 0.72)
+        if not hits:
             return None
-        connue = self.capacite.get(ressource)
-        if connue and time.time() - connue[1] < CAPACITY_MAX_AGE and montant < CAPACITY_SKIP * connue[0]:
-            self.dire(f"{ressource}: {montant:,} / {connue[0]:,} ({montant * 100 / connue[0]:.0f}%)")
-            return False                                     # a capacity only grows: it cannot be full
-        w, h = tel.taille()
-        barre = (int(ic.gauche - 2.0 * ic.h), int(ic.cy))
-        tel.toucher(barre)                                   # the panel with Max. opens under the bar
-        capacite = None
-        for essai in range(4):
-            time.sleep(0.7)
-            img2 = tel.capture().img
-            if lecture.popup_present(img2, ic):
-                capacite = lecture.lire_capacite(img2, ic, glyphes)
-                break
-        if capacite is None:
-            self.dire(f"{ressource}: capacity not readable (the info panel did not open or is unclear)")
-        for essai in range(2):                               # close the panel: tap the bar again, then an empty spot
-            if not lecture.popup_present(tel.capture().img, ic):
-                break
-            tel.toucher(barre if essai == 0 else (int(w * 0.5), int(h * 0.04)))
-            time.sleep(0.6)
-        if capacite is None:
-            return None
-        if capacite < montant:
-            self.dire(f"{ressource}: capacity {capacite:,} is below the amount {montant:,}: misread, ignored")
-            return None
-        self.capacite[ressource] = (capacite, time.time())
-        plein = montant >= capacite * pourcent / 100.0
-        self.dire(f"{ressource}: {montant:,} / {capacite:,} ({montant * 100 / capacite:.0f}%)"
-                  f"{' -> FULL' if plein else ''}")
-        return plein
+        return bar_percent(img, hits[0], ressource)
 
     def apres_attaque(self, tel):
         """Called between two attacks, in the village. Starts the flows whose trigger is true."""
@@ -652,11 +534,16 @@ class Flux:
                 continue
             raison = None
             if kind == "storage_full":
-                pleins = [r for r in t.get("resources", [])
-                          if r in ("gold", "elixir") and self.stockage(tel, r, float(t.get("percent", 100))) is True]
-                if pleins:
-                    self.pleins = set(pleins)
-                    raison = f"{' and '.join(pleins)} storage full"
+                for r in t.get("resources", []):
+                    if r not in SAMPLES:
+                        continue
+                    p = self.barre(tel, r)
+                    if p is None:
+                        continue
+                    self.dire(f"{r} storage {p:.0f}% full (trigger at {t.get('percent', 98)}%)")
+                    if p >= t.get("percent", 98):
+                        raison = f"{r} storage full"
+                        break
             else:
                 raison = f"every {t.get('minutes', 30)} min"
             if raison:
