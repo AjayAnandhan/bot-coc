@@ -841,6 +841,22 @@ final class Nuit {
             return String.join(", ", l);
         }
 
+        /** The one spot where everything is dropped: the ring point closest to the bottom centre of the screen
+         *  (easy to reach, always on screen). Refused spots are already removed from `points` by poser(),
+         *  so a retry automatically moves to the next best spot. */
+        private int[] pointUnique(List<int[]> points) {
+            int[] meilleur = points.get(0);
+            double dmin = Double.MAX_VALUE;
+            for (int[] p : points) {
+                double d = Math.hypot(p[0] - 0.5 * w, p[1] - 0.80 * h);
+                if (d < dmin) {
+                    dmin = d;
+                    meilleur = p;
+                }
+            }
+            return meilleur;
+        }
+
         /** Pose les cartes tout autour de la base, espacées ; vérifie ; repose plus loin ce qui a
          *  été refusé (3 essais), en évitant les endroits déjà refusés. */
         void poser(Ecran ecran, Base base, List<double[]> zones, List<CarteNuit> aPoser) {
@@ -865,13 +881,16 @@ final class Nuit {
                 if (dessin == null) dessin = points;
                 int n = aPoser.size();
                 if (debut == 0) debut = Tel.maintenant();
-                log("  deploying (" + (passe == 0 ? "all around the base" : String.format(java.util.Locale.US, "%.1f tiles further out", marge))
+                final int[] unique = Config.NUIT_UN_SEUL_POINT ? pointUnique(points) : null;
+                log("  deploying (" + (unique != null ? "everything on one spot" : passe == 0 ? "all around the base" : String.format(java.util.Locale.US, "%.1f tiles further out", marge))
+                        + (unique != null && passe > 0 ? String.format(java.util.Locale.US, ", %.1f tiles out", marge) : "")
                         + ") : " + decrire(aPoser));
                 Map<Integer, Double> heures = new LinkedHashMap<>();
                 Map<Integer, int[]> ouPose = new LinkedHashMap<>();
                 for (int q = 0; q < n; q++) {
                     CarteNuit c = aPoser.get(q);
-                    int[] p = points.get(Math.floorMod((int) (((q + 0.5) / n + 0.37 * passe) * points.size()), points.size()));
+                    int[] p = unique != null ? unique
+                            : points.get(Math.floorMod((int) (((q + 0.5) / n + 0.37 * passe) * points.size()), points.size()));
                     tel.toucherLent(50, c.point(h), p);
                     heures.put(c.rang, Tel.maintenant());
                     ouPose.put(c.rang, p);

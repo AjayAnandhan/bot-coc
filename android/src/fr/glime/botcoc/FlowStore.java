@@ -219,6 +219,34 @@ final class FlowStore {
         return null;
     }
 
+    /** Imports flows from a backup: a flow whose id already exists replaces it (same place in the list), any
+     *  other flow is added at the end. Only the app's own built-in flows keep the "builtin" mark. Returns
+     *  how many flows were imported. */
+    synchronized int importFlows(JSONArray incoming) {
+        int n = 0;
+        try {
+            for (int i = 0; incoming != null && i < incoming.length(); i++) {
+                JSONObject f = incoming.optJSONObject(i);
+                if (f == null) continue;
+                JSONObject c = copy(f);
+                String id = c.optString("id");
+                if (id.isEmpty()) id = nouvelId("f");
+                JSONObject d = defaultFlow(id);
+                c.put("id", id);
+                c.put("builtin", d != null && d.optBoolean("builtin"));
+                int k = indexOf(id);
+                if (k >= 0) flows().put(k, c);
+                else flows().put(c);
+                n++;
+            }
+            sanitize();
+            save();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        return n;
+    }
+
     /** A copy of an existing flow, placed just after it. */
     synchronized JSONObject duplicate(String id) {
         JSONObject f = flow(id);

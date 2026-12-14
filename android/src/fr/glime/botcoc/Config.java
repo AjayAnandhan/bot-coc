@@ -27,6 +27,8 @@ final class Config {
     static final double HEROS_APRES = 30.0;
     /** Builder Base: false = never use the troops' (camps') abilities; the machine's ability still fires when its gauge is full. */
     static final boolean NUIT_COMPETENCES_TROUPES = false;
+    /** Builder Base: true = every troop, hero and machine is dropped on the SAME spot; false = spread all around the base. */
+    static final boolean NUIT_UN_SEUL_POINT = true;
     static final double SORT_RAYON = 3.5;
     static final double SORT_DENSITE_MIN = 0.06;     // was 0.02: a group must really be moving
     static final int SORT_SEUIL_BOUGE = 8;           // grey-level change that counts as "moving"

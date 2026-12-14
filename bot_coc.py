@@ -233,6 +233,7 @@ VITESSE_PERIODE = 0.5        # s entre deux coups d'œil tant qu'il n'est pas su
 # Base des ouvriers (--nuit)
 COMPETENCE_TROUPES_APRES = 5.0   # compétence de chaque camp 5 s après sa pose…
 COMPETENCE_ECART = 2.0           # … et au moins 2 s entre deux compétences de camps
+UN_SEUL_POINT_NUIT = True        # Builder Base: tout est posé au MÊME endroit (False : réparti autour de la base)
 MARGES_NUIT = (1.5, 2.6, 3.7)    # pose tout autour de la base, à 1,5 case ; plus loin si c'est refusé
 PAS_CARTE_NUIT = 152 / 1080      # disposition des cartes de la barre (en fraction de la hauteur)
 LARGEUR_CARTE_NUIT = 132 / 1080
@@ -3819,8 +3820,10 @@ class CombatNuit:
             log(f"  pose ({'tout autour de la base' if passe == 0 else f'{marge:.1f} cases plus loin'}) : "
                 + ", ".join(c.decrire() for c in a_poser))
             heures, ou_pose = {}, {}
+            unique = min(points, key=lambda p: np.hypot(p[0] - 0.5 * self.w, p[1] - 0.80 * self.h)) \
+                if UN_SEUL_POINT_NUIT else None     # le point de l'anneau le plus proche du bas-centre
             for q, c in enumerate(a_poser):         # la carte, puis l'endroit où la poser
-                p = points[int(((q + 0.5) / n + 0.37 * passe) * len(points)) % len(points)]
+                p = unique if unique is not None else points[int(((q + 0.5) / n + 0.37 * passe) * len(points)) % len(points)]
                 self.tel.toucher(c.point(self.h), p, ecart=0.05)
                 heures[c.rang], ou_pose[c.rang] = time.monotonic(), p
             time.sleep(0.7)
