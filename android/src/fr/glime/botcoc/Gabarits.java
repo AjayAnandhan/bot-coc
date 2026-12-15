@@ -182,7 +182,7 @@ final class Gabarits {
 
     /** matchTemplate du template à l'échelle e : les `pics` meilleurs emplacements
      *  {score, x, y, largeur, hauteur} (en demi-résolution), du plus fort au plus faible. */
-    static List<double[]> comparer(Img gris, Img tpl, double e, int pics) {
+    private static List<double[]> comparer(Img gris, Img tpl, double e, int pics) {
         List<double[]> sortie = new ArrayList<>();
         Mat g = gris.mat(), t0 = tpl.mat(), t = t0, res = new Mat();
         try {

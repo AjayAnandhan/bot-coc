@@ -200,14 +200,7 @@ public final class MainActivity extends Activity {
         alerte.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         col.addView(alerte);
 
-        TextView automatisations = texte(14, VIOLET_CLAIR, false);
-        automatisations.setText("\u2699  Automations  \u203A");
-        automatisations.setGravity(Gravity.CENTER);
-        automatisations.setBackground(fond(CARTE, px(14), BORD, Math.max(1, px(1))));
-        automatisations.setOnClickListener(v -> startActivity(new Intent(this, FlowsActivity.class)));
-        col.addView(automatisations, marge(-1, px(44), 0));
-
-        col.addView(titre("Village"), marge(-2, -2, 18));
+        col.addView(titre("Village"));
         col.addView(choix("Auto", () -> prefs.getString("village", "auto").equals("auto"),
                 () -> prefs.edit().putString("village", "auto").apply()), marge(-1, px(40), 8));
         LinearLayout villages = new LinearLayout(this);

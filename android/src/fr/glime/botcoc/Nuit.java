@@ -841,39 +841,6 @@ final class Nuit {
             return String.join(", ", l);
         }
 
-        /** The spots where everything is dropped: ring points closest to the bottom of the screen, on the left
-         *  and on the right (one spot only: bottom centre). The second spot is kept at least 3 tiles from the
-         *  first; if the ring is too small for that, it is the point farthest from the first. Refused spots are
-         *  already removed from `points` by poser(), so a retry moves to the next best spots. */
-        private int[][] lieuxDePose(List<int[]> points, Base base, int k) {
-            double[][] ancres = k <= 1 ? new double[][]{{0.5, 0.80}} : new double[][]{{0.30, 0.80}, {0.70, 0.80}};
-            int[][] r = new int[ancres.length][];
-            for (int a = 0; a < ancres.length; a++) {
-                int[] meilleur = null;
-                double dmin = Double.MAX_VALUE;
-                for (int[] p : points) {
-                    if (a > 0 && Math.hypot(p[0] - r[0][0], p[1] - r[0][1]) < 3 * base.b) continue;
-                    double d = Math.hypot(p[0] - ancres[a][0] * w, p[1] - ancres[a][1] * h);
-                    if (d < dmin) {
-                        dmin = d;
-                        meilleur = p;
-                    }
-                }
-                if (meilleur == null) {
-                    double dmax = -1;
-                    for (int[] p : points) {
-                        double d = Math.hypot(p[0] - r[0][0], p[1] - r[0][1]);
-                        if (d > dmax) {
-                            dmax = d;
-                            meilleur = p;
-                        }
-                    }
-                }
-                r[a] = meilleur;
-            }
-            return r;
-        }
-
         /** Pose les cartes tout autour de la base, espacées ; vérifie ; repose plus loin ce qui a
          *  été refusé (3 essais), en évitant les endroits déjà refusés. */
         void poser(Ecran ecran, Base base, List<double[]> zones, List<CarteNuit> aPoser) {
@@ -898,16 +865,13 @@ final class Nuit {
                 if (dessin == null) dessin = points;
                 int n = aPoser.size();
                 if (debut == 0) debut = Tel.maintenant();
-                final int[][] lieux = Config.NUIT_NB_POINTS > 0 ? lieuxDePose(points, base, Config.NUIT_NB_POINTS) : null;
-                log("  deploying (" + (lieux != null ? "everything on " + (lieux.length == 1 ? "one spot" : lieux.length + " spots") : passe == 0 ? "all around the base" : String.format(java.util.Locale.US, "%.1f tiles further out", marge))
-                        + (lieux != null && passe > 0 ? String.format(java.util.Locale.US, ", %.1f tiles out", marge) : "")
+                log("  deploying (" + (passe == 0 ? "all around the base" : String.format(java.util.Locale.US, "%.1f tiles further out", marge))
                         + ") : " + decrire(aPoser));
                 Map<Integer, Double> heures = new LinkedHashMap<>();
                 Map<Integer, int[]> ouPose = new LinkedHashMap<>();
                 for (int q = 0; q < n; q++) {
                     CarteNuit c = aPoser.get(q);
-                    int[] p = lieux != null ? lieux[Math.min(lieux.length - 1, q * lieux.length / n)]
-                            : points.get(Math.floorMod((int) (((q + 0.5) / n + 0.37 * passe) * points.size()), points.size()));
+                    int[] p = points.get(Math.floorMod((int) (((q + 0.5) / n + 0.37 * passe) * points.size()), points.size()));
                     tel.toucherLent(50, c.point(h), p);
                     heures.put(c.rang, Tel.maintenant());
                     ouPose.put(c.rang, p);

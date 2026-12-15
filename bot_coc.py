@@ -233,7 +233,6 @@ VITESSE_PERIODE = 0.5        # s entre deux coups d'œil tant qu'il n'est pas su
 # Base des ouvriers (--nuit)
 COMPETENCE_TROUPES_APRES = 5.0   # compétence de chaque camp 5 s après sa pose…
 COMPETENCE_ECART = 2.0           # … et au moins 2 s entre deux compétences de camps
-NB_POINTS_NUIT = 2                # Builder Base : tout est posé sur 2 endroits (1 : un seul ; 0 : réparti autour de la base)
 MARGES_NUIT = (1.5, 2.6, 3.7)    # pose tout autour de la base, à 1,5 case ; plus loin si c'est refusé
 PAS_CARTE_NUIT = 152 / 1080      # disposition des cartes de la barre (en fraction de la hauteur)
 LARGEUR_CARTE_NUIT = 132 / 1080
@@ -3234,9 +3233,6 @@ def detecter_village(tel, delai=30):
     return None
 
 
-FLUX = None          # flows of the Automations page (flux.py), set in main() when the app sends them
-
-
 def boucle(tel, max_attaques, debug, nuit=False, duree=None):
     if nuit:
         manquants = [f"templates/{n}.png" for n in OBLIGATOIRES_NUIT if template(n) is None]
@@ -3262,9 +3258,6 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
     retour_essaye = False
     while not max_attaques or faites < max_attaques:
         try:
-            if FLUX is not None and not FLUX.attaque_active(nuit):
-                FLUX.repos(tel)                # the attack flow is switched off on the Automations page
-                continue
             if nuit:
                 une_attaque_nuit(tel, faites + 1, debug, duree)
             else:
@@ -3275,11 +3268,6 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
             if version and version != verifiee:
                 verifiee = version
                 noter_reparations(jeu=version)
-            if FLUX is not None:
-                FLUX.apres_attaque(tel)        # a storage is full? every N minutes? -> the flow starts here
-                if FLUX.stop_demande:
-                    log("[flow] a flow asked to stop the bot")
-                    break
         except Bloque as e:
             echecs += 1
             chemin = sauver(e.ecran.img, "bloque") if e.ecran is not None else None
@@ -3291,8 +3279,6 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
                 continue
             if isinstance(tel, Telephone) and tel.jeu_devant():
                 chemin = ecran_inconnu(tel)
-                if chemin and FLUX is not None and FLUX.ecran_inconnu(tel):
-                    continue                   # a flow made for unknown screens ran: try the attack again
                 if chemin and not retour_essaye:
                     # une fenêtre que le bot ne connaît pas (nouveautés, offre…) : Retour la ferme ;
                     # au village il ouvre « Quitter ? », que le deuxième Retour referme
@@ -3318,7 +3304,6 @@ def boucle(tel, max_attaques, debug, nuit=False, duree=None):
             recuperer(tel, nuit)
     log(f"Fin : {faites} attaque(s) terminée(s)."
         + (f" Boutons réappris tout seul : {', '.join(reappris)}." if reappris else ""))
-    return bool(max_attaques) and faites >= max_attaques and not (FLUX is not None and FLUX.stop_demande)
 
 
 # ─── Base des ouvriers (--nuit) : la barre ───────────────────────────────────
@@ -3820,9 +3805,8 @@ class CombatNuit:
             log(f"  pose ({'tout autour de la base' if passe == 0 else f'{marge:.1f} cases plus loin'}) : "
                 + ", ".join(c.decrire() for c in a_poser))
             heures, ou_pose = {}, {}
-            lieux = lieux_nuit(points, base["b"], self.w, self.h, NB_POINTS_NUIT) if NB_POINTS_NUIT else None
             for q, c in enumerate(a_poser):         # la carte, puis l'endroit où la poser
-                p = lieux[min(len(lieux) - 1, q * len(lieux) // n)] if lieux else points[int(((q + 0.5) / n + 0.37 * passe) * len(points)) % len(points)]
+                p = points[int(((q + 0.5) / n + 0.37 * passe) * len(points)) % len(points)]
                 self.tel.toucher(c.point(self.h), p, ecart=0.05)
                 heures[c.rang], ou_pose[c.rang] = time.monotonic(), p
             time.sleep(0.7)
@@ -3931,20 +3915,6 @@ class CombatNuit:
             if not self.competences and not self.abandon:
                 self.vitesse.guetter(self.debut)      # ×4 seulement quand plus rien n'est à l'heure
         raise Bloque("combat de plus de 7 minutes ?")
-
-
-def lieux_nuit(points, b, w, h, k):
-    """Les endroits où tout est posé : points de l'anneau les plus proches du bas de l'écran, à gauche
-    et à droite (un seul : bas-centre). Le 2e est à 3 cases au moins du 1er."""
-    ancres = [(0.5, 0.80)] if k <= 1 else [(0.30, 0.80), (0.70, 0.80)]
-    r = []
-    for i, (ax, ay) in enumerate(ancres):
-        ok = [p for p in points if i == 0 or np.hypot(p[0] - r[0][0], p[1] - r[0][1]) >= 3 * b]
-        if ok:
-            r.append(min(ok, key=lambda p: np.hypot(p[0] - ax * w, p[1] - ay * h)))
-        else:
-            r.append(max(points, key=lambda p: np.hypot(p[0] - r[0][0], p[1] - r[0][1])))
-    return r
 
 
 def annoter_nuit(ecran, barre, zones, base, anneau):
@@ -4295,7 +4265,7 @@ def arret_demande(*_):
 
 
 def main():
-    global BUTIN_MIN_TOTAL, CAPITULER_SI_FIGE, FLUX
+    global BUTIN_MIN_TOTAL, CAPITULER_SI_FIGE
     # Ctrl+C, l'appli Bot CoC ou la fin de la session KDE : arrêt propre dans tous les cas, même
     # si le programme qui a lancé le bot ignorait Ctrl+C
     signal.signal(signal.SIGINT, arret_demande)
@@ -4319,8 +4289,6 @@ def main():
     p.add_argument("--image", help="utiliser une capture enregistrée au lieu du téléphone")
     p.add_argument("--vue", choices=["haut", "bas"], help="avec --image : la vue de cette capture (mode vues)")
     p.add_argument("--debug", action="store_true", help="enregistre l'analyse de chaque combat")
-    p.add_argument("--flux", metavar="BASE64", help="les flux de la page Automations (JSON en base64)")
-    p.add_argument("--flux-seul", metavar="ID", help="avec --flux : lance ce flux seul, puis s'arrête")
     a = p.parse_args()
     if a.mode == "capture" and not a.nom:
         p.error("indique le nom du template, par ex. : python bot_coc.py capture combat")
@@ -4365,38 +4333,13 @@ def main():
         else:
             tel.resolution_du_bot()
             tel.couper_son()
-            if a.flux:
-                try:
-                    import flux
-                    FLUX = flux.Flux(flux.decode_flux(a.flux), TEMPLATES, say=log, nuit=a.nuit)
-                except Exception as e:         # the attack loop must not depend on the flows
-                    log(f"[flow] flows not loaded: {e}")
-            if FLUX is not None:
-                FLUX.synchroniser_boutons()    # buttons edited on the built-in flows become the attack loop's buttons
-            if a.flux_seul in ("home-attack", "night-attack"):
-                # a built-in flow started by hand = the real attack loop of that village (Bot page settings)
-                a.nuit, a.auto = a.flux_seul == "night-attack", False
-                if FLUX is not None:
-                    FLUX.force_attaque = True
-                a.flux_seul = None
-            if a.flux_seul:
-                if FLUX is None:
-                    sys.exit("--flux-seul needs --flux")
-                FLUX.seul(tel, a.flux_seul)
-                return
             nuit = a.nuit
             if a.auto:
                 nuit = detecter_village(tel)
                 if nuit is None:
                     sys.exit("Village pas reconnu : ouvre le village principal ou la base des ouvriers, puis relance.")
                 log("Village détecté : " + ("base des ouvriers" if nuit else "village principal"))
-            if FLUX is not None:
-                FLUX.nuit = nuit
-            while True:                        # a run of attacks, then what the attack flow says comes next
-                lot = FLUX.taille_lot(nuit, a.attaques) if FLUX is not None else a.attaques
-                fini = boucle(tel, lot, a.debug, nuit, None if nuit else a.duree)   # ouvriers : jusqu'au bout
-                if not fini or FLUX is None or not FLUX.apres_lot(tel, nuit):
-                    break
+            boucle(tel, a.attaques, a.debug, nuit, None if nuit else a.duree)   # ouvriers : jusqu'au bout
     except KeyboardInterrupt:
         print()
         log("Arrêt demandé (Ctrl+C).")

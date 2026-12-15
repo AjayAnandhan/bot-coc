@@ -23,7 +23,6 @@ final class Controle {
     static volatile boolean arretDemande = false;
     static volatile String derniereFin = null;
     private static Thread fil;
-    private static volatile String fluxSeul;      // id of a flow started alone from the Automations page
     private static final List<Ecouteur> ecouteurs = new ArrayList<>();
 
     static synchronized void ecouter(Ecouteur e) { ecouteurs.add(e); }
@@ -92,14 +91,6 @@ final class Controle {
     static synchronized boolean lancer(Context c, android.os.Bundle essai) {
         if (enMarche()) return false;
         appliquer(c);
-        FlowRuntime.init(c);
-        fluxSeul = essai != null ? essai.getString("flux") : null;
-        if ("home-attack".equals(fluxSeul) || "night-attack".equals(fluxSeul)) {
-            // a built-in flow started by hand = the real attack loop of that village (Bot page settings)
-            Config.village = "home-attack".equals(fluxSeul) ? "principal" : "ouvriers";
-            fluxSeul = null;
-            FlowRuntime.forceAttack();
-        }
         if (essai != null) {
             if (essai.containsKey("attaques")) Config.attaques = essai.getInt("attaques");
             if (essai.containsKey("duree")) Config.duree = essai.getInt("duree");
@@ -132,13 +123,6 @@ final class Controle {
         try {
             TelAndroid tel = new TelAndroid();
             tel.preparer();
-            if (fluxSeul != null) {                  // a flow started by hand: run it alone, then stop
-                FlowRuntime.begin(tel, false);
-                String r = FlowRuntime.runAlone(fluxSeul);
-                fin = "Flow finished: " + r;
-                Journal.log(fin);
-                return;
-            }
             boolean nuit = Config.village.equals("ouvriers");
             if (Config.village.equals("auto")) {
                 Boolean n = Combat.detecterVillage(tel, 30);
@@ -151,13 +135,7 @@ final class Controle {
                 nuit = n;
             }
             double duree = nuit ? 0 : Config.duree;     // base des ouvriers : combat jusqu'au bout
-            FlowRuntime.begin(tel, nuit);
-            while (true) {                           // a run of attacks, then what the attack flow says comes next
-                int lot = FlowRuntime.batchSize(nuit, Config.attaques);
-                total = lot;
-                boolean fini = Combat.boucle(tel, lot, Config.debug, nuit, duree);
-                if (!fini || !FlowRuntime.afterBatch(nuit)) break;
-            }
+            Combat.boucle(tel, Config.attaques, Config.debug, nuit, duree);
             fin = "Done: " + faites + " attack(s) finished.";
         } catch (Arret a) {
             Journal.log("Stop requested.");
@@ -177,8 +155,6 @@ final class Controle {
             }
         } finally {
             derniereFin = arretDemande ? null : fin;
-            FlowRuntime.end();
-            fluxSeul = null;
             synchronized (Controle.class) { fil = null; }
             etat = Etat.ARRETE;
             prevenir();
