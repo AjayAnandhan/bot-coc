@@ -149,8 +149,8 @@ final class Overlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
         lpPill.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lpPill.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        lpPill.x = prefs.getInt("pastilleX", 0);
-        lpPill.y = prefs.getInt("pastilleY", px(6));
+        lpPill.x = prefs.getInt("pillX", 0);
+        lpPill.y = prefs.getInt("pillY", px(6));
         lpPill.setTitle("Bot CoC");
 
         panel = new LinearLayout(service);
@@ -247,7 +247,7 @@ final class Overlay {
                     return true;
                 case MotionEvent.ACTION_UP:
                     if (swipes) {
-                        prefs.edit().putInt("pastilleX", lpPill.x).putInt("pastilleY", lpPill.y).apply();
+                        prefs.edit().putInt("pillX", lpPill.x).putInt("pillY", lpPill.y).apply();
                     } else if (panelOpen) {
                         closePanel();
                     } else if (System.currentTimeMillis() - closeOutside > 400) {
@@ -290,7 +290,7 @@ final class Overlay {
         } else if (CaptureService.active()) {
             Controller.launch(service);
         } else {
-            Intent i = new Intent(service, ConsentActivity.class).putExtra("lancer", true)
+            Intent i = new Intent(service, ConsentActivity.class).putExtra("launch", true)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             service.startActivity(i);
         }
@@ -371,7 +371,7 @@ final class Overlay {
     private void update() {
         boolean on = Controller.running();
         int n = on ? Controller.attack : Controller.doneOnes;
-        String total = Controller.total > 0 ? String.valueOf(Controller.total) : on ? "∞" : String.valueOf(prefs.getInt("attaques", 14));
+        String total = Controller.total > 0 ? String.valueOf(Controller.total) : on ? "∞" : String.valueOf(prefs.getInt("attacks", 14));
         count.setText(n + " / " + total);
         int color;
         switch (Controller.state) {

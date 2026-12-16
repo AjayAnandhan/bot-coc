@@ -33,14 +33,14 @@ final class Spells {
         if (spell == null) return "";
         String n = Normalizer.normalize(spell, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
         switch (n) {
-            case "foudre": return "lightning";
-            case "seisme": return "earthquake";
-            case "gel": return "freeze";
-            case "soin": return "healing";
-            case "saut": return "jump";
-            case "precipitation": return "haste";
-            case "invisibilite": return "invisibility";
-            case "clonage": return "clone";
+            case "lightning": return "lightning";
+            case "earthquake": return "earthquake";
+            case "freeze": return "freeze";
+            case "healing": return "healing";
+            case "jump": return "jump";
+            case "haste": return "haste";
+            case "invisibility": return "invisibility";
+            case "clone": return "clone";
             default: return n;
         }
     }
@@ -103,7 +103,7 @@ final class Spells {
         List<Img> l = models.get(canonical);
         if (l == null) {
             l = new ArrayList<>();
-            File[] fs = new File(new File(Config.templates(), "cibles"), canonical).listFiles();
+            File[] fs = new File(new File(Config.templates(), "targets"), canonical).listFiles();
             if (fs != null) {
                 Arrays.sort(fs);
                 for (File f : fs) {

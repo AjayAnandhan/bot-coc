@@ -4,7 +4,7 @@ bot_coc.py — boucle d'attaques Clash of Clans par reconnaissance d'image.
 
 Le téléphone est piloté par ADB et OpenCV cherche les boutons dans ses images, comme
 pyautogui.locateCenterOnScreen. Aucune coordonnée de bouton n'est écrite en dur.
-Le serveur de scrcpy (outils/scrcpy-server-v5.0.1) simule les doigts (vrais gestes à deux
+Le serveur de scrcpy (scrcpy/scrcpy-server-v5.0.1) simule les doigts (vrais gestes à deux
 doigts sans root, touches très rapides) et envoie l'écran en vidéo : une image fraîche en
 ~50 ms au lieu de ~1,5 s par « adb screencap » (il faut PyAV : .venv/bin/pip install av ;
 sans lui, le bot reprend les captures ADB). scrcpy lui-même n'est pas nécessaire : ferme-le
@@ -153,7 +153,7 @@ SUIVANTS_MAX = 30            # au-delà de 30 villages passés d'affilée, il at
 
 # Doigts simulés par le serveur de scrcpy (gestes à deux doigts sans root, touches rapides).
 # Si le serveur ne démarre pas, le bot repasse par « adb shell input » (plus lent, sans dézoom).
-SCRCPY_SERVEUR = DOSSIER / "outils" / "scrcpy-server-v5.0.1"
+SCRCPY_SERVEUR = DOSSIER / "scrcpy" / "scrcpy-server-v5.0.1"
 SCRCPY_VERSION = "5.0.1"
 DOIGTS_SCRCPY = True
 APPUI = 0.018                # durée d'une touche (s)

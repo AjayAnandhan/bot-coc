@@ -28,7 +28,7 @@ import java.util.zip.CRC32;
 final class TemplateFiles {
     private TemplateFiles() {}
 
-    private static final List<String> LEARNED = Arrays.asList("boutons.json", "carte.json");
+    private static final List<String> LEARNED = Arrays.asList("buttons.json", "map.json");
 
     static synchronized void install(Context c) {
         Config.root = c.getExternalFilesDir(null);
@@ -42,7 +42,7 @@ final class TemplateFiles {
             installed.load(in);
         } catch (IOException ignored) {
         }
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(am.open("liste.txt"), StandardCharsets.UTF_8))) {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(am.open("list.txt"), StandardCharsets.UTF_8))) {
             String l;
             while ((l = r.readLine()) != null) {
                 l = l.trim();

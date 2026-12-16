@@ -77,7 +77,7 @@ final class Templates {
 
     private static File dataFile(String name) { return new File(Config.templates(), name + ".png"); }
 
-    private static File memo() { return new File(Config.templates(), "boutons.json"); }
+    private static File memo() { return new File(Config.templates(), "buttons.json"); }
 
     private static synchronized Model load(String name) {
         if (models.containsKey(name)) return models.get(name);
@@ -109,16 +109,16 @@ final class Templates {
         memoLoaded = true;
         try {
             JSONObject d = new JSONObject(new String(Files.readAllBytes(memo().toPath()), StandardCharsets.UTF_8));
-            if (d.optDouble("reduction", -1) != Config.DOWNSCALE) return;
-            JSONObject b = d.getJSONObject("boutons");
+            if (d.optDouble("downscale", -1) != Config.DOWNSCALE) return;
+            JSONObject b = d.getJSONObject("buttons");
             for (java.util.Iterator<String> it = b.keys(); it.hasNext(); ) {
                 String name = it.next();
                 JSONObject v = b.getJSONObject(name);
-                JSONArray sig = v.optJSONArray("fichier");
+                JSONArray sig = v.optJSONArray("file");
                 File f = dataFile(name);
                 if (sig == null || !f.isFile() || sig.getLong(0) != f.length()) continue;
                 JSONArray z = v.getJSONArray("zone");
-                knownScale.putIfAbsent(name, v.getDouble("echelle"));
+                knownScale.putIfAbsent(name, v.getDouble("scale"));
                 knownZone.putIfAbsent(name, new int[]{z.getInt(0), z.getInt(1), z.getInt(2), z.getInt(3)});
             }
         } catch (Exception ignored) {
@@ -140,15 +140,15 @@ final class Templates {
                 String n = z.getKey();
                 if (!knownScale.containsKey(n)) continue;
                 JSONObject v = new JSONObject();
-                v.put("echelle", knownScale.get(n));
+                v.put("scale", knownScale.get(n));
                 v.put("zone", new JSONArray(Arrays.stream(z.getValue()).boxed().toArray()));
                 File f = dataFile(n);
-                v.put("fichier", new JSONArray(new long[]{f.length(), f.lastModified() / 1000}));
+                v.put("file", new JSONArray(new long[]{f.length(), f.lastModified() / 1000}));
                 buttons.put(n, v);
             }
             JSONObject d = new JSONObject();
-            d.put("reduction", Config.DOWNSCALE);
-            d.put("boutons", buttons);
+            d.put("downscale", Config.DOWNSCALE);
+            d.put("buttons", buttons);
             Files.write(memo().toPath(), d.toString(1).getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {
         }
@@ -272,7 +272,7 @@ final class Templates {
 
     static double threshold(String name) {
         // Lower threshold specifically for the English Find a Match button.
-        if ("trouver_partie".equals(name)) return 0.65;
+        if ("find_match".equals(name)) return 0.65;
         return name.startsWith("popups/") ? Config.POPUP_THRESHOLD : Config.THRESHOLD;
     }
 
@@ -382,7 +382,7 @@ final class Templates {
 
     /** OpenCV ne compare que sur un cœur à la fois : les tailles sont essayées sur 4 cœurs. */
     private static final java.util.concurrent.ExecutorService THREADS = java.util.concurrent.Executors.newFixedThreadPool(4, r -> {
-        Thread t = new Thread(r, "recherche");
+        Thread t = new Thread(r, "search");
         t.setDaemon(true);
         return t;
     });

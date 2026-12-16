@@ -28,14 +28,14 @@ final class Startup {
                 if (CaptureService.active()) {
                     Controller.launch(app, trial);
                 } else {
-                    Intent ci = new Intent(s, ConsentActivity.class).putExtra("lancer", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    if (trial != null) ci.putExtra("essai", trial);
+                    Intent ci = new Intent(s, ConsentActivity.class).putExtra("launch", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (trial != null) ci.putExtra("trial", trial);
                     s.startActivity(ci);
                 }
             } catch (InterruptedException ignored) {
             } finally {
                 if (finished != null) finished.run();
             }
-        }, "demarrage").start();
+        }, "startup").start();
     }
 }

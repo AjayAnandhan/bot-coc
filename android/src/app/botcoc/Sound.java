@@ -20,10 +20,10 @@ final class Sound {
             if (yes) {
                 if (am.isStreamMute(AudioManager.STREAM_MUSIC)) return;
                 am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
-                p.edit().putBoolean("sonCoupe", true).apply();
+                p.edit().putBoolean("soundMuted", true).apply();
             } else {
                 am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-                p.edit().remove("sonCoupe").apply();
+                p.edit().remove("soundMuted").apply();
             }
             cutOff = yes;
         } catch (RuntimeException e) {
@@ -33,7 +33,7 @@ final class Sound {
 
     /** Au démarrage du service : le son était resté coupé (plantage, service retiré). */
     static synchronized void resume(Context c) {
-        if (!AppSettings.prefs(c).getBoolean("sonCoupe", false)) return;
+        if (!AppSettings.prefs(c).getBoolean("soundMuted", false)) return;
         cutOff = true;
         cutOut(c, false);
     }

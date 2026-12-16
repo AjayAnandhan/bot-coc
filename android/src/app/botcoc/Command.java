@@ -36,7 +36,7 @@ public final class Command extends BroadcastReceiver {
                         if (img == null) {
                             BotLog.log("Capture: no image (screen sharing closed?)");
                         } else {
-                            BotLog.log("Capture: " + Battle.saveImage(img, "ecran") + " (" + img.w + "×" + img.h + ")");
+                            BotLog.log("Capture: " + Battle.saveImage(img, "screen") + " (" + img.w + "×" + img.h + ")");
                         }
                     } finally {
                         if (s != null && !Controller.running()) s.standby(true);

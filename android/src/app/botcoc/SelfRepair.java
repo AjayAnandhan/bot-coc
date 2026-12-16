@@ -31,21 +31,21 @@ final class SelfRepair {
     private static final Map<String, String> WITNESSES = new HashMap<>();
 
     static {
-        FOLLOW_UPS.put("combat", new String[]{"trouver_partie", "attaquer", "terminer_bataille", "recherche_rentrer"});
-        FOLLOW_UPS.put("trouver_partie", new String[]{"attaquer", "terminer_bataille", "recherche_rentrer"});
-        FOLLOW_UPS.put("attaquer", new String[]{"terminer_bataille", "recherche_rentrer"});
-        FOLLOW_UPS.put("rentrer_village", new String[]{"combat"});
-        FOLLOW_UPS.put("nuit/combat", new String[]{"nuit/trouver"});
-        FOLLOW_UPS.put("nuit/trouver", new String[]{"barre"});
-        FOLLOW_UPS.put("nuit/rentrer", new String[]{"nuit/combat"});
-        WITNESSES.put("terminer_bataille", "suivant");
-        WITNESSES.put("suivant", "terminer_bataille");
+        FOLLOW_UPS.put("battle", new String[]{"find_match", "attack", "end_battle", "search_return_home"});
+        FOLLOW_UPS.put("find_match", new String[]{"attack", "end_battle", "search_return_home"});
+        FOLLOW_UPS.put("attack", new String[]{"end_battle", "search_return_home"});
+        FOLLOW_UPS.put("return_home", new String[]{"battle"});
+        FOLLOW_UPS.put("builder/battle", new String[]{"builder/find"});
+        FOLLOW_UPS.put("builder/find", new String[]{"bar"});
+        FOLLOW_UPS.put("builder/return_home", new String[]{"builder/battle"});
+        WITNESSES.put("end_battle", "next");
+        WITNESSES.put("next", "end_battle");
     }
 
     private static final Map<String, Integer> trials = new HashMap<>();
     static final List<String> relearned = new ArrayList<>();
 
-    private static File dataFile() { return new File(Config.templates(), "reparations.json"); }
+    private static File dataFile() { return new File(Config.templates(), "repairs.json"); }
 
     private static JSONObject read() {
         try {
@@ -63,12 +63,12 @@ final class SelfRepair {
     }
 
     /** Version du jeu à la dernière attaque réussie ("" : jamais notée). */
-    static String checkedVersion() { return read().optString("jeu", ""); }
+    static String checkedVersion() { return read().optString("game", ""); }
 
     static void noteVersion(String version) {
         JSONObject d = read();
         try {
-            d.put("jeu", version);
+            d.put("game", version);
         } catch (JSONException ignored) {
         }
         writeOut(d);
@@ -87,7 +87,7 @@ final class SelfRepair {
     /** Refait l'image d'un bouton d'après l'écran ; l'ancienne est gardée dans templates/anciens/. */
     private static void learn(Found c, Screen screen, String proof) {
         File f = new File(Config.templates(), c.name + ".png");
-        File previous = new File(new File(Config.templates(), "anciens"), c.name + ".png");
+        File previous = new File(new File(Config.templates(), "previous"), c.name + ".png");
         try {
             previous.getParentFile().mkdirs();
             Files.copy(f.toPath(), previous.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -100,15 +100,15 @@ final class SelfRepair {
         relearned.add(c.name);
         JSONObject d = read();
         try {
-            JSONObject buttons = d.optJSONObject("boutons");
+            JSONObject buttons = d.optJSONObject("buttons");
             if (buttons == null) {
                 buttons = new JSONObject();
-                d.put("boutons", buttons);
+                d.put("buttons", buttons);
             }
             JSONObject v = new JSONObject();
             v.put("date", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-            v.put("ressemblance", Math.round(c.score * 100) / 100.0);
-            v.put("preuve", proof);
+            v.put("similarity", Math.round(c.score * 100) / 100.0);
+            v.put("proof", proof);
             buttons.put(c.name, v);
         } catch (JSONException ignored) {
         }
@@ -177,7 +177,7 @@ final class SelfRepair {
             Templates.everywhere(c.name);
             if (Templates.locate(e, c.name) != null) return null;  // reconnu maintenant : il était juste caché
             for (String n : FOLLOW_UPS.get(c.name)) {
-                boolean la = n.equals("barre") ? BuilderBase.readBar(e).valid() : Templates.locate(e, n) != null;
+                boolean la = n.equals("bar") ? BuilderBase.readBar(e).valid() : Templates.locate(e, n) != null;
                 if (la) {
                     learn(c, screen, "tapping it did open '" + n + "'");
                     return c.name;

@@ -25,11 +25,11 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/assets/templates" "$OUT/lib/arm64-v8a"
 
-# modèles du bot du PC (templates/), sans les captures de débogage
+# bot templates (templates/), without the debug captures
 cp -r ../templates/. "$OUT/assets/templates/"
 # ce que le bot du PC a réappris tout seul reste sur le PC (le téléphone tient le sien)
-rm -rf "$OUT/assets/templates/anciens" "$OUT/assets/templates/reparations.json"
-(cd "$OUT/assets/templates" && find . -type f -name '*.png' -o -type f -name '*.json' | sort > ../liste.txt)
+rm -rf "$OUT/assets/templates/previous" "$OUT/assets/templates/repairs.json"
+(cd "$OUT/assets/templates" && find . -type f -name '*.png' -o -type f -name '*.json' | sort > ../list.txt)
 cp "$CV"/jni/arm64-v8a/*.so "$OUT/lib/arm64-v8a/"
 
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"

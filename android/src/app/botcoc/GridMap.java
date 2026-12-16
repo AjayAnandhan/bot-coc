@@ -13,7 +13,7 @@ import java.util.List;
 /** La carte vue dans les deux positions fixes de la caméra (dézoom maximal, en butée). Une case
  *  (i, j) : i va du bord haut-droite (i0) au bord bas-gauche (i1), j du bord haut-gauche (j0) au
  *  bord bas-droite (j1). En vue haut : point = sommet + i·(-a, b) + j·(a, b) ; la vue bas est la
- *  vue haut décalée. Bords gardés dans templates/carte.json. */
+ *  vue haut décalée. Bords gardés dans templates/map.json. */
 final class GridMap {
     static final String[] KEYS = {"i0", "j0", "i1", "j1"};
 
@@ -39,7 +39,7 @@ final class GridMap {
     double[] offset;
     private JSONObject raw = new JSONObject();
 
-    private static File dataFile() { return new File(Config.templates(), "carte.json"); }
+    private static File dataFile() { return new File(Config.templates(), "map.json"); }
 
     private static double[] array(JSONArray a, double[] fallback) {
         if (a == null || a.length() < 2) return fallback;
@@ -59,28 +59,28 @@ final class GridMap {
             try {
                 JSONObject lu = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
                 raw = lu;
-                refScreen = array(lu.optJSONArray("ecran"), refScreen);
-                apex = array(lu.optJSONArray("sommet"), apex);
-                cell = array(lu.optJSONArray("case"), cell);
+                refScreen = array(lu.optJSONArray("screen"), refScreen);
+                apex = array(lu.optJSONArray("apex"), apex);
+                cell = array(lu.optJSONArray("cell"), cell);
                 phase = array(lu.optJSONArray("phase"), phase);
-                bottomOffset = array(lu.optJSONArray("decalage_bas"), bottomOffset);
-                JSONObject b = lu.optJSONObject("bords");
+                bottomOffset = array(lu.optJSONArray("bottom_offset"), bottomOffset);
+                JSONObject b = lu.optJSONObject("edges");
                 if (b != null) for (Iterator<String> it = b.keys(); it.hasNext(); ) {
                     String k = it.next();
                     edges.put(k, b.getDouble(k));
                 }
-                JSONObject t = lu.optJSONObject("trouves");
+                JSONObject t = lu.optJSONObject("found");
                 if (t != null) for (Iterator<String> it = t.keys(); it.hasNext(); ) {
                     String k = it.next();
                     foundFlags.put(k, t.getBoolean(k));
                 }
-                JSONArray m = lu.optJSONArray("decalages_mesures");
+                JSONArray m = lu.optJSONArray("measured_offsets");
                 if (m != null) for (int i = 0; i < m.length(); i++) {
                     JSONArray p = m.getJSONArray(i);
                     measuredOffsets.add(new double[]{p.getDouble(0), p.getDouble(1)});
                 }
             } catch (Exception e) {
-                BotLog.log("  templates/carte.json unreadable: starting again from the measured values");
+                BotLog.log("  templates/map.json unreadable: starting again from the measured values");
             }
         }
         kx = w / refScreen[0];
@@ -95,16 +95,16 @@ final class GridMap {
     void saveImage() {
         try {
             JSONObject d = raw;
-            d.put("ecran", new JSONArray(refScreen));
-            d.put("sommet", new JSONArray(apex));
-            d.put("case", new JSONArray(cell));
+            d.put("screen", new JSONArray(refScreen));
+            d.put("apex", new JSONArray(apex));
+            d.put("cell", new JSONArray(cell));
             d.put("phase", new JSONArray(phase));
-            d.put("decalage_bas", new JSONArray(bottomOffset));
-            d.put("bords", edges);
-            d.put("trouves", foundFlags);
+            d.put("bottom_offset", new JSONArray(bottomOffset));
+            d.put("edges", edges);
+            d.put("found", foundFlags);
             JSONArray m = new JSONArray();
             for (double[] p : measuredOffsets) m.put(new JSONArray(p));
-            d.put("decalages_mesures", m);
+            d.put("measured_offsets", m);
             Files.write(dataFile().toPath(), d.toString(2).getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {
         }
@@ -128,7 +128,7 @@ final class GridMap {
     double[] screen(String cameraView, double i, double j) {
         double a = cell[0], b = cell[1];
         double x = apex[0] - a * i + a * j, y = apex[1] + b * i + b * j;
-        if (cameraView.equals("bas")) {
+        if (cameraView.equals("bottom")) {
             x += offset[0];
             y += offset[1];
         }
@@ -155,7 +155,7 @@ final class GridMap {
     /** Cases le long des deux bords visibles dans cette vue, à « retrait » cases du bord. */
     List<double[]> rowIndex(String cameraView, double inset) {
         List<double[]> cells = new ArrayList<>();
-        if (cameraView.equals("haut")) {
+        if (cameraView.equals("top")) {
             double j = edge("j0") + inset;
             for (double i : stepsOf(edge("i1") - 0.5, edge("i0") + inset, -1)) cells.add(new double[]{i, j});
             double i = edge("i0") + inset;

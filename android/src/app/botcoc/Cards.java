@@ -70,7 +70,7 @@ final class Cards {
         return new int[]{(int) (0.10 * w), (int) (0.30 * h), (int) (0.90 * w), (int) (0.74 * h)};
     }
 
-    private static File cardsFolder() { return new File(Config.templates(), "cartes"); }
+    private static File cardsFolder() { return new File(Config.templates(), "cards"); }
 
     private static synchronized List<Model> models() {
         if (models == null) {
@@ -385,7 +385,7 @@ final class Cards {
             if (c.knownOne != null || !(toNumber(c) || c.hero || c.spell != null)) continue;
             File[] fs = cardsFolder().listFiles();
             if (fs != null && fs.length >= 60) break;
-            String name = "appris_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + "_" + c.x0;
+            String name = "learned_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + "_" + c.x0;
             if (screen.zone(c.x0, c.y0, c.x1, c.y1).writeOut(new File(cardsFolder(), name + ".png"))) {
                 c.knownOne = name;
                 newItems++;
@@ -407,7 +407,7 @@ final class Cards {
         synchronized (Cards.class) {
             if (spells == null) {
                 spells = new LinkedHashMap<>();
-                File[] fs = new File(Config.templates(), "sorts").listFiles();
+                File[] fs = new File(Config.templates(), "spells").listFiles();
                 if (fs != null) {
                     Arrays.sort(fs);
                     for (File f : fs) {
@@ -576,7 +576,7 @@ final class Cards {
         zones.add(new double[]{0, 0, w, (int) (0.05 * h)});
         for (double[] u : Config.FIXED_UI) zones.add(new double[]{u[0] * w, u[1] * h, u[2] * w, u[3] * h});
         if (nextBox == null) {
-            Found t = Templates.locate(screen, "suivant");
+            Found t = Templates.locate(screen, "next");
             nextBox = t != null ? t.box : null;
         }
         List<int[]> boxes = new ArrayList<>();

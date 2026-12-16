@@ -32,7 +32,7 @@ public final class CaptureService extends Service {
     static final String STOP = "app.botcoc.STOP";
     static final String CLOSE = "app.botcoc.CLOSE";
     private static final String CHANNEL = "bot";
-    private static final String CHANNEL_END = "fin";
+    private static final String CHANNEL_END = "end";
     private static final int NOTIF = 1, NOTIF_END = 2;
 
     static volatile CaptureService instance;
@@ -103,10 +103,10 @@ public final class CaptureService extends Service {
                 return START_NOT_STICKY;
             }
             instance = this;
-            if (!intent.getBooleanExtra("lancer", false)) standby(true);
+            if (!intent.getBooleanExtra("launch", false)) standby(true);
         }
-        if (intent != null && intent.getBooleanExtra("lancer", false) && display != null) {
-            Controller.launch(this, intent.getBundleExtra("essai"));
+        if (intent != null && intent.getBooleanExtra("launch", false) && display != null) {
+            Controller.launch(this, intent.getBundleExtra("trial"));
         }
         return START_NOT_STICKY;
     }

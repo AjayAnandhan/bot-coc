@@ -17,7 +17,7 @@ public final class OfflineTest {
         Config.root = new File(folder);
         BotLog.console = true;
         String mode = a[1];
-        if (mode.equals("reparation")) {
+        if (mode.equals("repair")) {
             repair(a);
             return;
         }
@@ -31,9 +31,9 @@ public final class OfflineTest {
             System.out.println("== " + f.getName());
             Screen e = screen(img);
             if (mode.equals("test")) test(e, f.getName());
-            if (mode.equals("chrono")) stopwatch(e);
-            if (mode.equals("attente")) waiting(e);
-            if (mode.equals("nuit")) builder(e);
+            if (mode.equals("stopwatch")) stopwatch(e);
+            if (mode.equals("wait")) waiting(e);
+            if (mode.equals("builder")) builder(e);
         }
     }
 
@@ -86,7 +86,7 @@ public final class OfflineTest {
         long t0 = System.nanoTime();
         Img g = screen.gray();
         System.out.println(String.format(Locale.US, "gray: %.1f ms", ms(t0)));
-        Img tpl = Img.read(new java.io.File(Config.templates(), "trouver_partie.png"), true).gray()
+        Img tpl = Img.read(new java.io.File(Config.templates(), "find_match.png"), true).gray()
                 .factor(Config.DOWNSCALE, org.opencv.imgproc.Imgproc.INTER_AREA);
         System.out.println("template " + tpl.w + "×" + tpl.h + ", gray screen " + g.w + "×" + g.h
                 + ", OpenCV threads " + org.opencv.core.Core.getNumThreads());
@@ -131,7 +131,7 @@ public final class OfflineTest {
         System.out.println(String.format(Locale.US, "8 comparisons on 4 single-core threads: %.1f ms total", ms(t0)));
         ex.shutdown();
         org.opencv.core.Core.setNumThreads(8);
-        for (String n : new String[]{"trouver_partie", "suivant", "rentrer_village", "popups/ok"}) {
+        for (String n : new String[]{"find_match", "next", "return_home", "popups/ok"}) {
             Templates.forget();
             t0 = System.nanoTime();
             Found t = Templates.search(screen, n);
@@ -142,7 +142,7 @@ public final class OfflineTest {
     /** Ce que coûte la boucle d'attente d'un écran (attendre()) quand les boutons sont absents. */
     private static void waiting(Screen screen) {
         Templates.forget();
-        List<String> names = new ArrayList<>(List.of("terminer_bataille", "trouver_partie", "attaquer", "combat", "recherche_rentrer"));
+        List<String> names = new ArrayList<>(List.of("end_battle", "find_match", "attack", "battle", "search_return_home"));
         names.addAll(1, Templates.popups());
         double total = 0, worst = 0;
         long begin = System.nanoTime();
@@ -162,14 +162,14 @@ public final class OfflineTest {
 
     private static void builder(Screen screen) {
         long t0 = System.nanoTime();
-        for (String n : new String[]{"nuit/combat", "nuit/trouver", "rentrer_village"}) {
+        for (String n : new String[]{"builder/battle", "builder/find", "return_home"}) {
             Found t = Templates.search(screen, n);
             System.out.println(String.format(Locale.US, "  %-18s %s", n, t == null ? "no file" : String.format(Locale.US, "score %.2f", t.score)));
         }
         BuilderBase.Bar bar = BuilderBase.readBar(screen);
         List<String> l = new ArrayList<>();
         for (BuilderBase.BuilderCard c : bar.cards) l.add(c.describe() + " " + BuilderBase.stateInEnglish(c.state) + (c.gauge != null ? " " + c.gauge : "") + " x=" + c.x0);
-        System.out.println("Bar: " + (bar.valid() ? "valide" : "not a battle bar") + " : " + String.join(", ", l));
+        System.out.println("Bar: " + (bar.valid() ? "valid" : "not a battle bar") + " : " + String.join(", ", l));
         if (bar.valid()) {
             List<double[]> zones = BuilderBase.zones(screen, bar);
             long t1 = System.nanoTime();
@@ -181,7 +181,7 @@ public final class OfflineTest {
                 List<int[]> ring = BuilderBase.ring(base, BuilderBase.MARGINS[0], zones, screen.w, screen.h, true);
                 System.out.println(String.format(Locale.US, "Base: U %.0f…%.0f V %.0f…%.0f, tile %.1f px, edges %s, %d deploy points",
                         base.U0, base.U1, base.V0, base.V1, base.b, base.allowed, ring.size()));
-                Battle.saveImage(BuilderBase.annotate(screen, bar, zones, base, ring), "test_nuit");
+                Battle.saveImage(BuilderBase.annotate(screen, bar, zones, base, ring), "test_builder");
             }
         }
         System.out.println(String.format(Locale.US, "(%.0f ms)", ms(t0)));
@@ -192,7 +192,7 @@ public final class OfflineTest {
         System.out.println("Screen: " + screen.w + "×" + screen.h);
         List<Found> foundFlags = new ArrayList<>();
         List<String> names = new ArrayList<>(List.of(Config.REQUIRED));
-        names.add("attaquer");
+        names.add("attack");
         names.addAll(Templates.popups());
         for (String n : names) {
             Found t = Templates.search(screen, n);
@@ -207,10 +207,10 @@ public final class OfflineTest {
             if (seen) foundFlags.add(t);
         }
         Found red = null;
-        for (Found t : foundFlags) if (t.name.equals("terminer_bataille")) red = t;
+        for (Found t : foundFlags) if (t.name.equals("end_battle")) red = t;
         if (red != null) {
             Digits.Loot loot = Digits.readLoot(screen);
-            System.out.println("Loot: " + (loot != null ? loot + "  → " + (loot.sufficient() ? "attaque" : "Suivant") : "illisible"));
+            System.out.println("Loot: " + (loot != null ? loot + "  → " + (loot.sufficient() ? "attack" : "Next") : "unreadable"));
             List<Card> cards = Cards.detect(screen);
             Cards.analyze(screen, cards);
             List<String> d = new ArrayList<>();

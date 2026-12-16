@@ -66,7 +66,7 @@ public final class BotService extends AccessibilityService {
         super.onServiceConnected();
         Config.opencv();
         main = new Handler(Looper.getMainLooper());
-        gestureThread = new HandlerThread("gestes");
+        gestureThread = new HandlerThread("gestures");
         gestureThread.start();
         gestures = new Handler(gestureThread.getLooper());
         overlay = new Overlay(this);

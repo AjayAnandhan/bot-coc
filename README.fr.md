@@ -9,13 +9,13 @@
 > [!WARNING]
 > Automatiser le jeu est contraire aux conditions d'utilisation de Supercell, qui fait des vagues de bannissement contre les bots. À utiliser sur un compte que tu es prêt à perdre. C'est un projet perso de vision par ordinateur, partagé pour apprendre.
 
-<p align="center"><img src="docs/bot-coc-boucle.png" width="100%" alt="boucle d'attaque"></p>
+<p align="center"><img src="docs/bot-coc-loop.png" width="100%" alt="boucle d'attaque"></p>
 
 ## Comment ça marche
 
 - **Vision** : l'écran arrive en vidéo h264 depuis le serveur scrcpy, décodée avec PyAV : une image fraîche en ~50 ms au lieu de ~1,5 s par `adb screencap` (gardé en secours). Chaque bouton est cherché par template matching OpenCV avec vérification de la couleur et du contraste (`templates/`) ; il n'est touché que s'il est vu au même endroit sur deux images de suite, pour ne pas se faire piéger par les animations des menus. Taille et place des boutons trouvés sont retenues.
 - **Rendu à 50 %** : le jeu est passé en résolution 50 % (`cmd game set --downscale 0.5`) et y reste ; tous les templates sont faits pour ça.
-- **Doigts** : le serveur officiel de [scrcpy](https://github.com/Genymobile/scrcpy) (fourni dans `outils/`, Apache-2.0) est envoyé sur le téléphone et piloté directement : vrai pincement à deux doigts pour dézoomer (sans root), touches et glissements rapides. Repli sur `adb input` si besoin.
+- **Doigts** : le serveur officiel de [scrcpy](https://github.com/Genymobile/scrcpy) (fourni dans `scrcpy/`, Apache-2.0) est envoyé sur le téléphone et piloté directement : vrai pincement à deux doigts pour dézoomer (sans root), touches et glissements rapides. Repli sur `adb input` si besoin.
 - **Lecture des chiffres** : un petit OCR sur les chiffres du jeu pour lire le butin et les compteurs de troupes. Il passe les villages sous un seuil : soit le total (`--butin`, or + élixir + 120 × élixir noir), soit un minimum par ressource (`--or`, `--elixir`, `--noir`, une ou plusieurs, toutes doivent être atteintes).
 - **Déploiement** : les cartes de la barre sont reconnues quel que soit le décor (les nouvelles sont apprises toutes seules) ; les bords de la carte sont cherchés une fois puis gardés dans `templates/carte.json` ; troupes, héros et engin sont posés le long des bords, puis vérifiés et reposés jusqu'à ce que tout soit sorti. La position de la caméra est mesurée à chaque attaque, car le jeu la décale jusqu'à ~180 px.
 - **Sorts** : lancés une fois toutes les troupes sorties, pendant le combat, sur les groupes de troupes qui bougent le plus (trois images vidéo à 0,12 s d'écart, comparées en quart de résolution) : la moitié depuis la vue du bas, le reste depuis la vue du haut. Chaque carte de la barre est vérifiée, pour ne jamais poser un sort comme une troupe.
@@ -59,7 +59,7 @@ Il faut `adb` et un téléphone Android avec le **débogage USB** (ou le déboga
 
 ## Appli KDE
 
-<p align="center"><img src="docs/bot-coc-appli.png" width="820" alt="appli Bot CoC"></p>
+<p align="center"><img src="docs/bot-coc-app.png" width="820" alt="appli Bot CoC"></p>
 
 Une fenêtre pour lancer et suivre le bot sans terminal (Rust + [cxx-qt](https://github.com/KDAB/cxx-qt) + Kirigami) :
 
@@ -70,7 +70,7 @@ Une fenêtre pour lancer et suivre le bot sans terminal (Rust + [cxx-qt](https:/
 
 ```bash
 sudo pacman -S rust qt6-declarative kirigami qqc2-breeze-style   # Arch / CachyOS
-cd appli && ./installer.sh        # compile et ajoute « Bot CoC » au menu des applications
+cd desktop-app && ./install-app.sh        # compile et ajoute « Bot CoC » au menu des applications
 ```
 
 ## Appli Android
@@ -88,8 +88,8 @@ Le même bot, réécrit en Java, qui tourne **sur le téléphone lui-même** : p
 cd android && ./build.sh            # SDK Android (build-tools et plateforme 36) + Java 21, sans Gradle
 adb install -r build/bot-coc.apk
 # une seule fois, pour ne plus jamais avoir de fenêtre d'autorisation :
-adb shell appops set fr.glime.botcoc PROJECT_MEDIA allow                      # partage d'écran sans question
-adb shell pm grant fr.glime.botcoc android.permission.WRITE_SECURE_SETTINGS   # l'appli rallume son accessibilité
+adb shell appops set app.botcoc PROJECT_MEDIA allow                      # partage d'écran sans question
+adb shell pm grant app.botcoc android.permission.WRITE_SECURE_SETTINGS   # l'appli rallume son accessibilité
 # facultatif : jeu en 50 % et 30 images/s dans le mode « batterie » que Game Booster remet à chaque lancement
 adb shell cmd game set --mode 3 --downscale 0.5 --fps 30 com.supercell.clashofclans
 ```

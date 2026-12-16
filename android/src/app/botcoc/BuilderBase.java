@@ -233,11 +233,11 @@ final class BuilderBase {
     /** Card state in English, for log lines only (the internal values stay as they are). */
     static String stateInEnglish(String e) {
         switch (e) {
-            case "dispo": return "available";
-            case "posee": case "pose": return "deployed";
-            case "utilisee": return "used";
-            case "grise": return "greyed out";
-            case "mort": return "dead";
+            case "ready": return "available";
+            case "placed_done": case "placed": return "deployed";
+            case "used_up": return "used";
+            case "grayed": return "greyed out";
+            case "dead": return "dead";
             default: return e;
         }
     }
@@ -252,9 +252,9 @@ final class BuilderBase {
         if (band.empty()) return "?";
         Img hsv = band.hsv();
         double t = channelMedian(hsv, 0), s = channelMedian(hsv, 1), v = channelMedian(hsv, 2);
-        if (s >= 100 && v >= 200 && t >= 100 && t <= 155) return "dispo";
-        if (s >= 100 && v >= 120 && t >= 35 && t <= 80) return "posee";
-        return "utilisee";
+        if (s >= 100 && v >= 200 && t >= 100 && t <= 155) return "ready";
+        if (s >= 100 && v >= 120 && t >= 35 && t <= 80) return "placed_done";
+        return "used_up";
     }
 
     /** État du héros (« pose », « mort », « dispo ») et sa jauge de compétence. */
@@ -282,17 +282,17 @@ final class BuilderBase {
             for (int i = 0; i < body.w * body.h; i++) if ((hc.p[i * 3 + 1] & 0xff) > 70) n++;
             gray = (double) n / (body.w * body.h) < 0.12;
         }
-        String state = yBar != null && yBar < 0.815 * h ? "pose" : gray ? "mort" : "dispo";
+        String state = yBar != null && yBar < 0.815 * h ? "placed" : gray ? "dead" : "ready";
         String gauge = null;
-        if (state.equals("pose")) {
+        if (state.equals("placed")) {
             int ya = Math.max(0, (int) (yBar - 0.27 * wide)), yb = (int) (yBar - 0.06 * wide);
             Img bar3 = bottom.z((int) (x0 + 0.60 * wide), ya, (int) (x0 + 0.88 * wide), yb);
             Img whole = bottom.z(xa, ya, xb, yb);
             if (!bar3.empty() && (magentaPart(bar3) >= 0.35 || greenPart(bar3) >= 0.80)) {
-                gauge = "pleine";
+                gauge = "full";
             } else if (!whole.empty()) {
                 for (int i = 0; i < whole.w * whole.h && gauge == null; i++) {
-                    if (magenta(whole, i) || cyan(whole, i)) gauge = "charge";
+                    if (magenta(whole, i) || cyan(whole, i)) gauge = "charging";
                 }
             }
         }
@@ -831,7 +831,7 @@ final class BuilderBase {
 
         private static List<BuilderCard> ready(Bar bar) {
             List<BuilderCard> r = new ArrayList<>();
-            for (BuilderCard c : bar.cards) if (c.state.equals("dispo")) r.add(c);
+            for (BuilderCard c : bar.cards) if (c.state.equals("ready")) r.add(c);
             return r;
         }
 
@@ -882,10 +882,10 @@ final class BuilderBase {
                 List<BuilderCard> remaining = new ArrayList<>();
                 for (BuilderCard c : toPlace) {
                     BuilderCard d = bar.card(c.rank);
-                    if (d != null && d.state.equals("dispo")) {
+                    if (d != null && d.state.equals("ready")) {
                         remaining.add(d);
                         refusedOnes.add(orPlaced.get(c.rank));
-                    } else if (!c.hero && !launched.contains(c.rank) && (d == null || !d.state.equals("utilisee"))) {
+                    } else if (!c.hero && !launched.contains(c.rank) && (d == null || !d.state.equals("used_up"))) {
                         deployedSet.putIfAbsent(c.rank, hours.get(c.rank));
                     }
                 }
@@ -901,7 +901,7 @@ final class BuilderBase {
                 for (BuilderCard c : toPlace) givenUp.add(c.rank);
             }
             schedule();
-            if (debug && drawing != null) Battle.saveImage(annotate(screen, readBar(screen, places), zones, base, drawing), "nuit_" + sequence + "_etape" + stage);
+            if (debug && drawing != null) Battle.saveImage(annotate(screen, readBar(screen, places), zones, base, drawing), "builder_" + sequence + "_stage" + stage);
         }
 
         /** Compétence de chaque camp posé : 5 s après sa pose, 2 s au moins après la précédente
@@ -935,7 +935,7 @@ final class BuilderBase {
                 double waiting = t - Phone.now();
                 if (waiting > 0) phone.nap(waiting);
                 abilities.remove(0);
-                if (c == null || !c.state.equals("posee")) continue;
+                if (c == null || !c.state.equals("placed_done")) continue;
                 phone.touch(c.point(h));
                 lastAbility = Phone.now();
                 launched.add(rank);
@@ -965,7 +965,7 @@ final class BuilderBase {
                 }
                 absent = 0;
                 boolean toPlace = false;
-                for (BuilderCard c : bar.cards) if (c.state.equals("dispo") && !givenUp.contains(c.rank)) toPlace = true;
+                for (BuilderCard c : bar.cards) if (c.state.equals("ready") && !givenUp.contains(c.rank)) toPlace = true;
                 newOne = toPlace ? newOne + 1 : 0;
                 if (newOne >= 2) {
                     newOne = 0;
@@ -975,7 +975,7 @@ final class BuilderBase {
                     continue;
                 }
                 BuilderCard hz = bar.hero();
-                if (hz != null && hz.state.equals("pose") && "pleine".equals(hz.gauge) && Phone.now() - heroTapped > 2) {
+                if (hz != null && hz.state.equals("placed") && "full".equals(hz.gauge) && Phone.now() - heroTapped > 2) {
                     phone.touch(hz.point(h));
                     heroTapped = Phone.now();
                     log("  → hero ability (gauge full)");
@@ -1001,7 +1001,7 @@ final class BuilderBase {
             }
             for (int[] p : ring) Imgproc.circle(img, new Point(p[0], p[1]), 9, new Scalar(0, 230, 0), -1);
             if (bar != null) for (BuilderCard c : bar.cards) {
-                Scalar col = c.state.equals("dispo") ? new Scalar(255, 140, 0) : c.state.startsWith("pose") ? new Scalar(0, 200, 0) : new Scalar(160, 160, 160);
+                Scalar col = c.state.equals("ready") ? new Scalar(255, 140, 0) : c.state.startsWith("placed") ? new Scalar(0, 200, 0) : new Scalar(160, 160, 160);
                 Imgproc.rectangle(img, new Point(c.x0, (int) (0.82 * screen.h)), new Point(c.x1, (int) (0.98 * screen.h)), col, ep);
             }
             return Img.de(img);
@@ -1018,7 +1018,7 @@ final class BuilderBase {
         Map<String, Double> last = new LinkedHashMap<>();
         Screen screen = null;
         List<String> names = new ArrayList<>(Templates.popups());
-        names.addAll(List.of("nuit/trouver", "nuit/trouver_partie", "trouver_partie", "nuit/attaquer", "nuit/combat"));
+        names.addAll(List.of("builder/find", "builder/find_match", "find_match", "builder/attack", "builder/battle"));
         Map<String, int[]> seenOnes = new LinkedHashMap<>();
         double nothingSince = Phone.now();
         while (Phone.now() < end) {
@@ -1031,10 +1031,10 @@ final class BuilderBase {
                 if (t == null) continue;
                 newOnes.put(name, new int[]{t.x, t.y});
                 if (Templates.isSamePlace(seenOnes, name, t, 12) && Phone.now() - last.getOrDefault(name, 0.0) > 2.5) {
-                    log("  → " + name.replace("nuit/", ""));
+                    log("  → " + name.replace("builder/", ""));
                     phone.touch(t.point());
                     last.put(name, Phone.now());
-                    if (name.contains("trouver")) last.put("nuit/combat", Phone.now() + 10);
+                    if (name.contains("find")) last.put("builder/battle", Phone.now() + 10);
                 }
                 break;
             }
@@ -1042,7 +1042,7 @@ final class BuilderBase {
             if (!newOnes.isEmpty()) {
                 nothingSince = Phone.now() + 30;      // la recherche d'adversaire n'affiche aucun bouton connu
             } else if (Phone.now() - nothingSince >= SelfRepair.after) {
-                SelfRepair.fix(phone, List.of("nuit/combat", "nuit/trouver"), true);
+                SelfRepair.fix(phone, List.of("builder/battle", "builder/find"), true);
                 nothingSince = Phone.now() + 20;
             }
             phone.nap(0.3);
@@ -1056,14 +1056,14 @@ final class BuilderBase {
         Screen screen = null;
         while (Phone.now() < end) {
             screen = phone.capture();
-            if (readBar(screen).valid()) return "combat";
-            if (Templates.locate(screen, "nuit/combat") != null) return "village";
-            for (String name : new String[]{"nuit/rentrer", "rentrer_village"}) {
+            if (readBar(screen).valid()) return "battle";
+            if (Templates.locate(screen, "builder/battle") != null) return "village";
+            for (String name : new String[]{"builder/return_home", "return_home"}) {
                 Found t = Templates.locate(screen, name);
                 if (t != null) {
                     phone.touch(t.point());
                     log("  → go home");
-                    return "rentre";
+                    return "returned";
                 }
             }
             for (String name : Templates.popups()) {
@@ -1078,7 +1078,7 @@ final class BuilderBase {
                 if (p != null) {
                     phone.touch(p);
                     log("  → go home (green bottom button)");
-                    return "rentre";
+                    return "returned";
                 }
             }
             phone.nap(0.4);
@@ -1096,9 +1096,9 @@ final class BuilderBase {
         for (BuilderCard c : bar.cards) l.add(c.describe() + " (" + stateInEnglish(c.state) + ")");
         log("  bar: " + String.join(", ", l));
         BuilderBattle battle = new BuilderBattle(phone, debug, sequence, duration);
-        String followUp = "combat";
+        String followUp = "battle";
         boolean firstOne = true;
-        while (followUp.equals("combat")) {
+        while (followUp.equals("battle")) {
             try {
                 if (firstOne) {
                     firstOne = false;

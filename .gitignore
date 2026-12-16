@@ -2,10 +2,10 @@
 __pycache__/
 *.pyc
 debug/
-templates/boutons.json
-appli/target/
-appli/.qmlls.ini
-templates/reparations.json
-templates/anciens/
+templates/buttons.json
+desktop-app/target/
+desktop-app/.qmlls.ini
+templates/repairs.json
+templates/previous/
 resolution_a_remettre.txt
 son_a_remettre.txt

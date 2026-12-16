@@ -41,7 +41,7 @@ final class Config {
             {0.42, 0.00, 0.58, 0.14},     // chrono
             {0.84, 0.48, 1.00, 0.80}};    // « Suivant », dégâts, bouton de vitesse
 
-    static final String[] REQUIRED = {"combat", "trouver_partie", "terminer_bataille", "suivant", "rentrer_village"};
+    static final String[] REQUIRED = {"battle", "find_match", "end_battle", "next", "return_home"};
 
     static final double SPEED_AFTER = 30.0;
     static final double SPEED_MISSING = 130.0;

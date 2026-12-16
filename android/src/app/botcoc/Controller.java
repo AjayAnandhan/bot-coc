@@ -68,18 +68,18 @@ final class Controller {
     static void applyChanges(Context c) {
         SharedPreferences p = AppSettings.prefs(c);
         Config.village = p.getString("village", "auto");
-        Config.attacks = p.getInt("attaques", 14);
-        Config.duration = p.getInt("duree", 29);
-        Config.surrenderIfFrozen = p.getInt("fige", 6);
-        boolean perResource = p.getBoolean("parRessource", false);
+        Config.attacks = p.getInt("attacks", 14);
+        Config.duration = p.getInt("duration", 29);
+        Config.surrenderIfFrozen = p.getInt("frozen", 6);
+        boolean perResource = p.getBoolean("perResource", false);
         Config.minGold = Config.minElixir = Config.minDark = -1;
         if (perResource) {
             Config.minTotalLoot = 0;
-            if (p.getBoolean("avecOr", true)) Config.minGold = Math.round(p.getFloat("butinOr", 1.0f) * 1_000_000);
-            if (p.getBoolean("avecElixir", false)) Config.minElixir = Math.round(p.getFloat("butinElixir", 1.0f) * 1_000_000);
-            if (p.getBoolean("avecNoir", true)) Config.minDark = p.getInt("butinNoir", 8000);
+            if (p.getBoolean("useGold", true)) Config.minGold = Math.round(p.getFloat("lootGold", 1.0f) * 1_000_000);
+            if (p.getBoolean("useElixir", false)) Config.minElixir = Math.round(p.getFloat("lootElixir", 1.0f) * 1_000_000);
+            if (p.getBoolean("useDark", true)) Config.minDark = p.getInt("lootDark", 8000);
         } else {
-            Config.minTotalLoot = Math.round(p.getFloat("butin", 2.2f) * 1_000_000);
+            Config.minTotalLoot = Math.round(p.getFloat("loot", 2.2f) * 1_000_000);
         }
         Config.debug = p.getBoolean("debug", false);
     }
@@ -92,9 +92,9 @@ final class Controller {
         if (running()) return false;
         applyChanges(c);
         if (trial != null) {
-            if (trial.containsKey("attaques")) Config.attacks = trial.getInt("attaques");
-            if (trial.containsKey("duree")) Config.duration = trial.getInt("duree");
-            if (trial.containsKey("fige")) Config.surrenderIfFrozen = trial.getInt("fige");
+            if (trial.containsKey("attacks")) Config.attacks = trial.getInt("attacks");
+            if (trial.containsKey("duration")) Config.duration = trial.getInt("duration");
+            if (trial.containsKey("frozen")) Config.surrenderIfFrozen = trial.getInt("frozen");
             if (trial.containsKey("debug")) Config.debug = trial.getBoolean("debug");
             if (trial.containsKey("village")) Config.village = trial.getString("village");
         }
@@ -104,7 +104,7 @@ final class Controller {
         attack = doneOnes = followers = stalls = 0;
         total = Config.attacks;
         state = State.RUNNING;
-        BotLog.open(new File(Config.debugFolder(), "journal.txt"));
+        BotLog.open(new File(Config.debugFolder(), "log.txt"));
         thread = new Thread(Controller::turnAround, "bot");
         thread.start();
         notifyUser();
@@ -123,7 +123,7 @@ final class Controller {
         try {
             AndroidPhone phone = new AndroidPhone();
             phone.prepare();
-            boolean builder = Config.village.equals("ouvriers");
+            boolean builder = Config.village.equals("builder");
             if (Config.village.equals("auto")) {
                 Boolean n = Battle.detectVillage(phone, 30);
                 if (n == null) {

@@ -66,7 +66,7 @@ final class Digits {
         if (glyphs == null) {
             glyphs = new LinkedHashMap<>();
             norms = new LinkedHashMap<>();
-            File[] fs = new File(Config.templates(), "glyphes").listFiles();
+            File[] fs = new File(Config.templates(), "glyphs").listFiles();
             if (fs != null) {
                 String[] names = new String[fs.length];
                 for (int i = 0; i < fs.length; i++) names[i] = fs[i].getPath();

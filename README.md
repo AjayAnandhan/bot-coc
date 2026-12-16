@@ -9,13 +9,13 @@
 > [!WARNING]
 > Automating the game is against Supercell's Terms of Service, and Supercell runs ban waves against bots. Use it on an account you're ready to lose. This is a personal computer-vision project, shared for learning.
 
-<p align="center"><img src="docs/bot-coc-boucle.png" width="100%" alt="attack loop"></p>
+<p align="center"><img src="docs/bot-coc-loop.png" width="100%" alt="attack loop"></p>
 
 ## How it works
 
 - **Vision**: the screen arrives as a live h264 stream from the scrcpy server, decoded with PyAV: a fresh frame in ~50 ms instead of ~1.5 s for `adb screencap` (which stays as a fallback). OpenCV template matching with color/contrast checks for every button (`templates/`); a button is only tapped once it is seen at the same place on two frames in a row, so menu animations don't fool it. Sizes and positions found are remembered.
 - **50 % render**: the game is switched to 50 % resolution (`cmd game set --downscale 0.5`) and left there; every template is tuned for it.
-- **Fingers**: the official [scrcpy](https://github.com/Genymobile/scrcpy) server (bundled in `outils/`, Apache-2.0) is pushed to the phone and driven directly: real two-finger pinch to zoom out (no root), fast taps and swipes. Falls back to `adb input` if needed.
+- **Fingers**: the official [scrcpy](https://github.com/Genymobile/scrcpy) server (bundled in `scrcpy/`, Apache-2.0) is pushed to the phone and driven directly: real two-finger pinch to zoom out (no root), fast taps and swipes. Falls back to `adb input` if needed.
 - **Reading numbers**: a tiny OCR on the game's own digit glyphs to read loot and troop counts — skips villages below a loot threshold: either the total (`--butin`, gold + elixir + 120 × dark elixir) or a minimum per resource (`--or`, `--elixir`, `--noir`, one or several, all of them must be met).
 - **Deployment**: troop bar cards are recognized whatever the background (new cards are learned automatically); the map edges are probed once then saved in `templates/carte.json`; troops, heroes and siege machine are placed along the edges, then checked and redeployed until everything is out. The camera position is measured on every attack, since the game shifts it by up to ~180 px.
 - **Spells**: cast once every troop is out, during the battle, on the troop groups that move the most (three video frames 0.12 s apart, compared at quarter resolution): half from the bottom view, the rest from the top view. Every bar card is checked so a spell is never dropped as a troop.
@@ -59,7 +59,7 @@ Needs `adb` and an Android phone with **USB debugging** on (or wireless debuggin
 
 ## KDE app
 
-<p align="center"><img src="docs/bot-coc-appli.png" width="820" alt="Bot CoC app"></p>
+<p align="center"><img src="docs/bot-coc-app.png" width="820" alt="Bot CoC app"></p>
 
 A window to start and watch the bot without a terminal (Rust + [cxx-qt](https://github.com/KDAB/cxx-qt) + Kirigami, French UI):
 
@@ -70,7 +70,7 @@ A window to start and watch the bot without a terminal (Rust + [cxx-qt](https://
 
 ```bash
 sudo pacman -S rust qt6-declarative kirigami qqc2-breeze-style   # Arch / CachyOS
-cd appli && ./installer.sh        # builds it and adds "Bot CoC" to the application menu
+cd desktop-app && ./install-app.sh        # builds it and adds "Bot CoC" to the application menu
 ```
 
 ## Android app
@@ -88,8 +88,8 @@ The same bot, rewritten in Java, running **on the phone itself**: no PC and no a
 cd android && ./build.sh            # Android SDK (build-tools and platform 36) + Java 21, no Gradle
 adb install -r build/bot-coc.apk
 # once, so there is never a permission prompt again:
-adb shell appops set fr.glime.botcoc PROJECT_MEDIA allow                      # screen sharing without asking
-adb shell pm grant fr.glime.botcoc android.permission.WRITE_SECURE_SETTINGS   # the app turns its accessibility back on
+adb shell appops set app.botcoc PROJECT_MEDIA allow                      # screen sharing without asking
+adb shell pm grant app.botcoc android.permission.WRITE_SECURE_SETTINGS   # the app turns its accessibility back on
 # optional: game at 50 % and 30 fps in the "battery" mode Game Booster sets at every launch
 adb shell cmd game set --mode 3 --downscale 0.5 --fps 30 com.supercell.clashofclans
 ```

@@ -8,6 +8,6 @@ final class AppSettings {
     private AppSettings() {}
 
     static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("reglages", Context.MODE_PRIVATE);
+        return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
     }
 }

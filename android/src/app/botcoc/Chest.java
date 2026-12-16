@@ -11,7 +11,7 @@ final class Chest {
     static final double WAITING = 12.0;    // s d'attente du bouton « Continuer »
 
     private static Found seen(Screen e) {
-        return Templates.exists("coffre") ? Templates.locate(e, "coffre") : null;
+        return Templates.exists("chest") ? Templates.locate(e, "chest") : null;
     }
 
     /** Un coffre est à l'écran : l'ouvre et continue. true si un coffre a été traité. */
@@ -28,13 +28,13 @@ final class Chest {
                 if (n != null) target = n.point();
             }
         }
-        boolean model = Templates.exists("continuer");
+        boolean model = Templates.exists("continue");
         double end = Phone.now() + WAITING;
         while (Phone.now() < end) {
             Screen e = phone.capture();
             int[] p = null;
             if (model) {
-                Found c = Templates.locate(e, "continuer");
+                Found c = Templates.locate(e, "continue");
                 if (c != null) p = c.point();
             } else {
                 p = Cards.greenButton(e, new double[]{0.25, 0.60, 0.75, 0.98});

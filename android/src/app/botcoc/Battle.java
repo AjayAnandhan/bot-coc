@@ -138,7 +138,7 @@ final class Battle {
     /** Caméra en butée : « haut » = tout en haut à gauche, « bas » = tout en bas à droite. */
     static void goToView(Phone phone, String cameraView, int w, int h) {
         double[] a, b;
-        if (cameraView.equals("haut")) {
+        if (cameraView.equals("top")) {
             a = new double[]{0.22 * w, 0.34 * h};
             b = new double[]{0.70 * w, 0.76 * h};
         } else {
@@ -373,7 +373,7 @@ final class Battle {
         /** Trouve les bords de cette vue s'ils ne sont pas encore connus : une troupe à la fois. */
         void probeAt(String cameraView) {
             List<String> keys = new ArrayList<>();
-            for (String k : cameraView.equals("haut") ? new String[]{"i0", "j0"} : new String[]{"i1", "j1"}) {
+            for (String k : cameraView.equals("top") ? new String[]{"i0", "j0"} : new String[]{"i1", "j1"}) {
                 if (!gridMap.found(k)) keys.add(k);
             }
             Card probe = null;
@@ -410,9 +410,9 @@ final class Battle {
                 }
                 if (!found) log("  edge " + GridMap.edgeName(key) + " not found: deducing it from the opposite edge (the map is 44 tiles wide)");
             }
-            if (cameraView.equals("bas") && gridMap.completeEdges()) {
+            if (cameraView.equals("bottom") && gridMap.completeEdges()) {
                 gridMap.saveImage();
-                log("  map edges saved (templates/carte.json)");
+                log("  map edges saved (templates/map.json)");
             }
         }
 
@@ -429,12 +429,12 @@ final class Battle {
         /** Pose dans la vue courante : troupes, puis héros/engin (les sorts viennent après). */
         List<int[]> putDownView(String cameraView, Screen screen) {
             List<int[]> path = gridMap.path(cameraView, zones, 0.5);
-            if (path.isEmpty()) throw new Stuck("no deploy point in the " + (cameraView.equals("haut") ? "top" : "bottom") + " view", screen);
+            if (path.isEmpty()) throw new Stuck("no deploy point in the " + (cameraView.equals("top") ? "top" : "bottom") + " view", screen);
             List<int[]> taps = new ArrayList<>();
             for (int q = 0; q < troops.size(); q++) {
                 Card c = troops.get(q);
                 int k;
-                if (cameraView.equals("haut")) {
+                if (cameraView.equals("top")) {
                     k = Math.floorDiv(c.number - c.points.size() + 1, 2);
                 } else {
                     Integer n = Cards.exhausted(screen, c) ? Integer.valueOf(0) : Digits.readCounter(screen, c);
@@ -443,11 +443,11 @@ final class Battle {
                 taps.addAll(taps(c, redistribute(path, k, 0.5 * q / Math.max(1, troops.size()))));
             }
             int half = (uniqueOnes.size() + 1) / 2;
-            List<Card> which = cameraView.equals("haut") ? uniqueOnes.subList(0, half) : uniqueOnes.subList(half, uniqueOnes.size());
+            List<Card> which = cameraView.equals("top") ? uniqueOnes.subList(0, half) : uniqueOnes.subList(half, uniqueOnes.size());
             for (int q = 0; q < which.size(); q++) {
                 taps.addAll(taps(which.get(q), redistribute(path, 1, (q + 0.5) / Math.max(1, which.size()) - 0.5)));
             }
-            log("  " + (cameraView.equals("haut") ? "top" : "bottom") + " view: " + taps.size() + " taps");
+            log("  " + (cameraView.equals("top") ? "top" : "bottom") + " view: " + taps.size() + " taps");
             burst(phone, taps, box);
             List<int[]> deployedOnes = new ArrayList<>();
             for (int[] p : taps) {
@@ -478,12 +478,12 @@ final class Battle {
                     for (Card c : missingOne.keySet()) {
                         if (c.number == null) {
                             replacedSaved++;
-                            saveImage(lastBar.img(), "reste_carte" + (cards.indexOf(c) + 1));
+                            saveImage(lastBar.img(), "card_left" + (cards.indexOf(c) + 1));
                             break;
                         }
                     }
                 }
-                List<int[]> pathP = pass == 1 ? gridMap.path("bas", zones, 1.5) : path;
+                List<int[]> pathP = pass == 1 ? gridMap.path("bottom", zones, 1.5) : path;
                 List<int[]> taps = new ArrayList<>();
                 List<Card> order = new ArrayList<>(cards);
                 order.sort((a, b) -> Boolean.compare(a.number != null, b.number != null));
@@ -528,22 +528,22 @@ final class Battle {
         void launch() {
             int w = gridMap.w, h = gridMap.h;
             if (!zoomOutCamera(phone)) log("  I can't zoom out by myself: zoom all the way out by hand once (the game keeps the zoom)");
-            goToView(phone, "haut", w, h);
+            goToView(phone, "top", w, h);
             Screen topScreen = phone.capture();
-            probeAt("haut");
+            probeAt("top");
             List<String> army = new ArrayList<>();
             for (Card c : cards) army.add(c.describe());
             log("  army: " + String.join(", ", army));
-            List<int[]> path = putDownView("haut", topScreen);
-            if (debug) saveImage(annotate(topScreen, cards, zones, path, null), "combat_" + sequence + "_haut");
+            List<int[]> path = putDownView("top", topScreen);
+            if (debug) saveImage(annotate(topScreen, cards, zones, path, null), "battle_" + sequence + "_top");
 
-            goToView(phone, "bas", w, h);
+            goToView(phone, "bottom", w, h);
             Screen bottomScreen = phone.capture();
             if (!Cards.inBattle(bottomScreen, box)) throw new BattleOver();
             bottomScreen = measureBottomView(topScreen, bottomScreen);
-            probeAt("bas");
-            path = putDownView("bas", bottomScreen);
-            if (debug) saveImage(annotate(bottomScreen, cards, zones, path, null), "combat_" + sequence + "_bas");
+            probeAt("bottom");
+            path = putDownView("bottom", bottomScreen);
+            if (debug) saveImage(annotate(bottomScreen, cards, zones, path, null), "battle_" + sequence + "_bottom");
 
             fillIn(path);
             List<int[]> hero = new ArrayList<>();
@@ -580,7 +580,7 @@ final class Battle {
          *  dans la vue bas, le reste dans la vue haut. */
         @SuppressWarnings("unchecked")
         /** Camera position after the deployment: the "bottom" view. */
-        String currentView = "bas";
+        String currentView = "bottom";
 
         void goTo(String cameraView) {
             if (cameraView.equals(currentView)) return;
@@ -655,7 +655,7 @@ final class Battle {
         void troopWave(List<Card> due, Map<Card, Integer> rest, List<double[]> activeSpells) {
             String cameraView = currentView;
             double dx = gridMap.offset[0] * gridMap.kx, dy = gridMap.offset[1] * gridMap.ky;
-            double shiftX = cameraView.equals("haut") ? dx : 0, shiftY = cameraView.equals("haut") ? dy : 0;
+            double shiftX = cameraView.equals("top") ? dx : 0, shiftY = cameraView.equals("top") ? dy : 0;
             Object[] r = troopHotspots(phone, gridMap, cameraView, zones, 6, new ArrayList<>());
             Screen screen = (Screen) r[0];
             List<int[]> hotspots = (List<int[]>) r[1];
@@ -682,12 +682,12 @@ final class Battle {
                     places.computeIfAbsent(c.spell, x -> new ArrayList<>()).add(pt);
                     rest.put(c, rest.get(c) - 1);
                     launchedOnes++;
-                    log("  " + (cameraView.equals("haut") ? "top" : "bottom") + " view: " + name + " on a troop group (" + rest.get(c) + " left)");
+                    log("  " + (cameraView.equals("top") ? "top" : "bottom") + " view: " + name + " on a troop group (" + rest.get(c) + " left)");
                     break;
                 }
             }
-            if (debug && !places.isEmpty()) saveImage(annotate(screen, cards, zones, new ArrayList<>(), places), "combat_" + sequence + "_sorts_" + cameraView);
-            if (launchedOnes == 0) goTo(cameraView.equals("bas") ? "haut" : "bas");   // nobody here: look on the other side
+            if (debug && !places.isEmpty()) saveImage(annotate(screen, cards, zones, new ArrayList<>(), places), "battle_" + sequence + "_spells_" + cameraView);
+            if (launchedOnes == 0) goTo(cameraView.equals("bottom") ? "top" : "bottom");   // nobody here: look on the other side
         }
 
         /** Spells that go on a building: find it on the screen (templates/cibles/<spell>/), drop them there. */
@@ -695,7 +695,7 @@ final class Battle {
             Map<Card, Integer> remaining = new java.util.LinkedHashMap<>();
             for (Card c : group) remaining.put(c, c.number == null || c.number <= 0 ? 1 : c.number);
             Map<Card, int[]> first = new HashMap<>();
-            String[] order = currentView.equals("bas") ? new String[]{"bas", "haut"} : new String[]{"haut", "bas"};
+            String[] order = currentView.equals("bottom") ? new String[]{"bottom", "top"} : new String[]{"top", "bottom"};
             for (String cameraView : order) {
                 boolean rest = false;
                 for (int n : remaining.values()) if (n > 0) rest = true;
@@ -718,7 +718,7 @@ final class Battle {
                         if (first.get(c) == null) first.put(c, p);
                         for (int k = 0; k < perCount && pts.size() < n; k++) pts.add(new int[]{p[0], p[1]});
                     }
-                    log("  " + (cameraView.equals("haut") ? "top" : "bottom") + " view: " + pts.size() + " x " + name + " on " + targets.size() + " target(s)");
+                    log("  " + (cameraView.equals("top") ? "top" : "bottom") + " view: " + pts.size() + " x " + name + " on " + targets.size() + " target(s)");
                     taps.addAll(taps(c, pts));
                     e.setValue(n - pts.size());
                 }
@@ -800,7 +800,7 @@ final class Battle {
         int[] before = null;
         while (Phone.now() < end) {
             screen = phone.capture();
-            Found t = Templates.locate(screen, "confirmer");
+            Found t = Templates.locate(screen, "confirm");
             int[] p = t != null ? t.point() : Cards.greenButton(screen);
             if (p != null && already != null && Math.abs(p[0] - already[0]) <= 12 && Math.abs(p[1] - already[1]) <= 12) p = null;
             if (p != null && before != null && Math.abs(p[0] - before[0]) <= 12 && Math.abs(p[1] - before[1]) <= 12) {
@@ -811,7 +811,7 @@ final class Battle {
             before = p;
             phone.nap(fast ? 0.1 : 0.4);
         }
-        String path = screen != null ? saveImage(screen.img(), "sans_confirmation") : null;
+        String path = screen != null ? saveImage(screen.img(), "no_confirmation") : null;
         log("  no confirmation window (direct end?)" + (path != null ? " (screenshot: " + path + ")" : ""));
         return true;
     }
@@ -820,7 +820,7 @@ final class Battle {
 
     /** {"1x" ou "4x", Trouve} ou null si le bouton n'est pas à l'écran ou si la lecture est douteuse. */
     static Object[] readSpeed(Screen screen) {
-        Found t1 = Templates.search(screen, "vitesse_1x"), t4 = Templates.search(screen, "vitesse_4x");
+        Found t1 = Templates.search(screen, "speed_1x"), t4 = Templates.search(screen, "speed_4x");
         double s1 = t1 != null && t1.valid ? t1.score : 0.0;
         double s4 = t4 != null && t4.valid ? t4.score : 0.0;
         if (Math.max(s1, s4) < Config.THRESHOLD || Math.abs(s1 - s4) < 0.06) return null;
@@ -857,7 +857,7 @@ final class Battle {
                     log("  speed: still 1x after 2 taps, giving up");
                 } else if (!signals && e == null && taps == 0 && t - begin >= Config.SPEED_MISSING) {
                     signals = true;
-                    log("  speed button not found 1 min before the end: " + saveImage(screen.img(), "vitesse_absente"));
+                    log("  speed button not found 1 min before the end: " + saveImage(screen.img(), "speed_missing"));
                 }
                 nextOne = Phone.now() + ("4x".equals(e) ? 15.0 : Config.SPEED_PERIOD);
             }
@@ -872,7 +872,7 @@ final class Battle {
         double begin = Phone.now();
         boolean gone = false;
         while (Phone.now() - begin < 45) {
-            boolean visible = Templates.locate(phone.capture(), "suivant") != null;
+            boolean visible = Templates.locate(phone.capture(), "next") != null;
             if (!visible) {
                 gone = true;
             } else if (gone || Phone.now() - begin > 6) {
@@ -890,7 +890,7 @@ final class Battle {
         String before = null;
         while (true) {
             Digits.Loot loot = Digits.readLoot(screen);
-            Found button = Templates.locate(screen, "suivant");
+            Found button = Templates.locate(screen, "next");
             String reading = loot + "|" + (button != null);
             if (loot != null && button != null && reading.equals(before)) return new Object[]{screen, loot, button};
             if (Phone.now() > end) return new Object[]{screen, loot, button};
@@ -908,9 +908,9 @@ final class Battle {
             screen = (Screen) lu[0];
             Digits.Loot loot = (Digits.Loot) lu[1];
             if (lu[2] != null) button = (Found) lu[2];
-            if (button == null && SelfRepair.fix(phone, List.of("suivant"), false) != null) {
+            if (button == null && SelfRepair.fix(phone, List.of("next"), false) != null) {
                 screen = phone.capture();
-                button = Templates.locate(screen, "suivant");
+                button = Templates.locate(screen, "next");
             }
             if (loot == null) {
                 log("  loot unreadable: attacking this village");
@@ -989,9 +989,9 @@ final class Battle {
                 phone.nap(0.4);
                 continue;
             }
-            boolean complete = !Templates.known("rentrer_village") || trials % 4 == 3;
+            boolean complete = !Templates.known("return_home") || trials % 4 == 3;
             trials++;
-            Found t = Templates.locate(screen, "rentrer_village");
+            Found t = Templates.locate(screen, "return_home");
             if (t != null) {
                 if (seen != null && Math.abs(seen[0] - t.x) <= 12 && Math.abs(seen[1] - t.y) <= 12) return t;
                 seen = new int[]{t.x, t.y};
@@ -1001,7 +1001,7 @@ final class Battle {
             seen = null;
             if (complete) {
                 if (Chest.open(phone, screen)) continue;
-                if (Templates.locate(screen, "combat") != null) return null;
+                if (Templates.locate(screen, "battle") != null) return null;
                 boolean popup = false;
                 for (String name : Templates.popups()) {
                     Found p = Templates.locate(screen, name);
@@ -1014,7 +1014,7 @@ final class Battle {
                 if (!popup) {
                     if (nothingSince == 0) nothingSince = now;
                     if (now - nothingSince >= SelfRepair.after) {
-                        SelfRepair.fix(phone, List.of("rentrer_village"), true);
+                        SelfRepair.fix(phone, List.of("return_home"), true);
                         nothingSince = Phone.now() + 20;
                     }
                 }
@@ -1028,8 +1028,8 @@ final class Battle {
         log("Attack #" + sequence);
         Controller.attack(sequence);
 
-        Object[] r = Templates.waitFor(phone, new String[]{"terminer_bataille"}, 120,
-                new String[]{"trouver_partie", "attaquer", "combat"}, 0.2, Templates.waiters("recherche_rentrer", 25.0));
+        Object[] r = Templates.waitFor(phone, new String[]{"end_battle"}, 120,
+                new String[]{"find_match", "attack", "battle"}, 0.2, Templates.waiters("search_return_home", 25.0));
         Screen screen = (Screen) r[0];
         Found red = (Found) r[1];
         int[] box = red.box;
@@ -1065,7 +1065,7 @@ final class Battle {
         for (Card c : cards) if (c.knownOne != null) knownOnes++;
         log("  bar: " + cards.size() + " cards, of which " + knownOnes + " recognised by their picture");
         List<double[]> zones = Cards.forbiddenZones(screen, cards, box, following != null ? following.box : null);
-        if (debug || cards.isEmpty()) log("  analysis: " + saveImage(annotate(screen, cards, zones, new ArrayList<>(), null), "combat_" + sequence));
+        if (debug || cards.isEmpty()) log("  analysis: " + saveImage(annotate(screen, cards, zones, new ArrayList<>(), null), "battle_" + sequence));
         if (cards.isEmpty()) {
             phone.touch(red.point());
             throw new BattleEnded("No card detected in the bar: empty army? Stopping.");
@@ -1090,10 +1090,10 @@ final class Battle {
         try {
             Screen screen = phone.capture();
             if (Chest.open(phone, screen)) return;
-            if (builder && Templates.locate(screen, "nuit/combat") != null) return;
+            if (builder && Templates.locate(screen, "builder/battle") != null) return;
             List<String> names = new ArrayList<>();
-            if (builder) names.add("nuit/rentrer");
-            names.add("rentrer_village");
+            if (builder) names.add("builder/return_home");
+            names.add("return_home");
             names.addAll(Templates.popups());
             for (String name : names) {
                 Found t = Templates.locate(screen, name);
@@ -1108,8 +1108,8 @@ final class Battle {
         }
     }
 
-    static final String[] KNOWN_BUTTONS = {"combat", "trouver_partie", "attaquer", "terminer_bataille", "suivant",
-            "rentrer_village", "recherche_rentrer", "nuit/combat", "nuit/trouver", "nuit/rentrer", "coffre", "continuer"};
+    static final String[] KNOWN_BUTTONS = {"battle", "find_match", "attack", "end_battle", "next",
+            "return_home", "search_return_home", "builder/battle", "builder/find", "builder/return_home", "chest", "continue"};
 
     /** Chemin d'une capture si l'écran ne montre aucun bouton connu, deux fois à 3 s d'écart ;
      *  null si un bouton connu est là. */
@@ -1128,15 +1128,15 @@ final class Battle {
             for (String n : names) if (Templates.locate(screen, n) != null) return null;
             if (BuilderBase.readBar(screen).valid()) return null;
         }
-        String path = saveImage(screen.img(), "inconnu");
+        String path = saveImage(screen.img(), "unknown_screen");
         return path != null ? path : "not saved";
     }
 
     /** Village principal (false) ou base des ouvriers (true), d'après les boutons à l'écran ;
      *  null si rien de reconnu en `delai` secondes. */
     static Boolean detectVillage(Phone phone, double delay) {
-        String[] main = {"combat", "trouver_partie", "terminer_bataille", "suivant"};
-        String[] builders = {"nuit/combat", "nuit/trouver"};
+        String[] main = {"battle", "find_match", "end_battle", "next"};
+        String[] builders = {"builder/battle", "builder/find"};
         double begin = Phone.now(), end = begin + delay, trialAt = begin + SelfRepair.after;
         while (Phone.now() < end) {
             Screen e = phone.capture();
@@ -1151,7 +1151,7 @@ final class Battle {
                     }
                 }
             }
-            if (bestOne != null) return bestOne.startsWith("nuit/");
+            if (bestOne != null) return bestOne.startsWith("builder/");
             if (BuilderBase.readBar(e).valid()) return true;
             boolean popup = false;
             for (String name : Templates.popups()) {
@@ -1163,7 +1163,7 @@ final class Battle {
                 }
             }
             if (!popup && Phone.now() >= trialAt) {
-                SelfRepair.fix(phone, List.of("combat", "nuit/combat"), true);
+                SelfRepair.fix(phone, List.of("battle", "builder/battle"), true);
                 trialAt = Phone.now() + 8;
                 end = Math.max(end, Math.min(trialAt + 2, begin + delay + 30));
             }
@@ -1175,10 +1175,10 @@ final class Battle {
     /** `duree` : capitulation au bout de ce temps (0 : jamais ; toujours 0 en base des ouvriers). */
     static void loop(Phone phone, int maxAttacks, boolean debug, boolean builder, double duration) {
         List<String> missing = new ArrayList<>();
-        for (String n : builder ? new String[]{"nuit/combat"} : Config.REQUIRED) {
+        for (String n : builder ? new String[]{"builder/battle"} : Config.REQUIRED) {
             if (!Templates.exists(n)) missing.add("templates/" + n + ".png");
         }
-        if (!builder && Digits.models().isEmpty()) missing.add("templates/glyphes/");
+        if (!builder && Digits.models().isEmpty()) missing.add("templates/glyphs/");
         if (!missing.isEmpty()) throw new BattleEnded("Missing: " + String.join(", ", missing));
         String capitule = duration > 0 ? ", surrenders after " + Math.round(duration) + " s" : "";
         log(builder ? "Builder Base" + capitule : "Main village: " + Digits.setLoot() + capitule);
@@ -1207,7 +1207,7 @@ final class Battle {
             } catch (Stuck e) {
                 failures++;
                 Controller.stuck();
-                String path = e.screen != null ? saveImage(e.screen.img(), "bloque") : null;
+                String path = e.screen != null ? saveImage(e.screen.img(), "stuck") : null;
                 log("Blocked: " + e.getMessage() + (path != null ? " (screenshot: " + path + ")" : ""));
                 if (failures >= 5) {
                     log("5 blocks in a row, stopping.");
