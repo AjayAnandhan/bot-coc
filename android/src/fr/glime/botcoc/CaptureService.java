@@ -275,7 +275,12 @@ public final class CaptureService extends Service {
 
     private Notification notification() {
         boolean marche = Controle.enMarche();
-        String titre = marche ? "Bot CoC: attack " + Controle.attaque + (Controle.total > 0 ? " / " + Controle.total : "") : "Bot CoC ready";
+        String texte = marche
+        ? Controle.faites + " attacks completed · "
+          + Controle.suivants + " Next · "
+          + Controle.blocages + " block"
+          + (Controle.blocages > 1 ? "s" : "")
+        : "Screen sharing open: start the bot from the floating pill";
         String texte = marche ? Controle.suivants + " Next · " + Controle.blocages + " block" + (Controle.blocages > 1 ? "s" : "")
                 : "Screen sharing open: start the bot from the floating pill";
         Intent ouvrir = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

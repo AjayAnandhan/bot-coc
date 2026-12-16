@@ -2,8 +2,10 @@ package fr.glime.botcoc;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.LinearLayout;
@@ -19,13 +21,18 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /** "Automations" page: the list of flows (built-in attack loops and the ones you made), with a switch
  *  to turn each on or off, and "New flow". Tap a flow to edit it. For now this only edits the saved
  *  flows: running them comes in the next phase. */
 public final class FlowsActivity extends Activity {
+    private static final int DEMANDE_EXPORT = 51, DEMANDE_IMPORT = 52;
     private static FlowStore magasin;
     private LinearLayout liste;
     private TextView boutonStop;
@@ -155,10 +162,15 @@ public final class FlowsActivity extends Activity {
         bas.addView(Ui.petitBouton(this, "Restore built-in flows", Ui.VIOLET_CLAIR, this::restaurer),
                 new LinearLayout.LayoutParams(0, -2, 1));
         bas.addView(Ui.espace(this, 8));
-        TextView sauve = Ui.boutonInactif(this, "Backup / restore (soon)");
-        sauve.setTextSize(13);
-        bas.addView(sauve, new LinearLayout.LayoutParams(0, -2, 1));
         liste.addView(bas, Ui.lp(this, -1, -2, 20));
+
+        LinearLayout sauvegarde = Ui.ligne(this);
+        sauvegarde.addView(Ui.petitBouton(this, "\u2B06  Export flows", Ui.VIOLET_CLAIR, this::exporter),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        sauvegarde.addView(Ui.espace(this, 8));
+        sauvegarde.addView(Ui.petitBouton(this, "\u2B07  Import flows", Ui.VIOLET_CLAIR, this::importer),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        liste.addView(sauvegarde, Ui.lp(this, -1, -2, 10));
 
         if (journal != null) journal.stop();
         journal = new FlowLogView(this);
@@ -230,6 +242,84 @@ public final class FlowsActivity extends Activity {
                     Intent i = new Intent(this, FlowEditorActivity.class);
                     i.putExtra(FlowEditorActivity.EXTRA_ID, f.optString("id"));
                     startActivity(i);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    // ------------------------------------------------------------------ export / import
+
+    private void exporter() {
+        String nom = "botcoc-flows-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date()) + ".json";
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json").putExtra(Intent.EXTRA_TITLE, nom);
+        try {
+            startActivityForResult(i, DEMANDE_EXPORT);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No file manager found to save the file.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importer() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+        try {
+            startActivityForResult(i, DEMANDE_IMPORT);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No file manager found to pick the file.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requete, int resultat, Intent data) {
+        super.onActivityResult(requete, resultat, data);
+        if (resultat != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requete == DEMANDE_EXPORT) ecrireExport(uri);
+        else if (requete == DEMANDE_IMPORT) lireImport(uri);
+    }
+
+    private void ecrireExport(Uri uri) {
+        try {
+            FlowStore s = magasin(this);
+            s.save();
+            String texte = FlowBackup.export(s, imagesDossier(this));
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("cannot write there");
+                out.write(texte.getBytes(StandardCharsets.UTF_8));
+            }
+            Toast.makeText(this, "Exported " + s.count() + " flows.", Toast.LENGTH_LONG).show();
+        } catch (IOException | JSONException | RuntimeException e) {
+            Toast.makeText(this, "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void lireImport(Uri uri) {
+        final JSONObject sauvegarde;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("cannot read that file");
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                out.write(b, 0, n);
+                if (out.size() > 64 * 1024 * 1024) throw new IOException("file too large");
+            }
+            sauvegarde = FlowBackup.parse(out.toString(StandardCharsets.UTF_8.name()));
+        } catch (IOException | JSONException e) {
+            Toast.makeText(this, "Import failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return;
+        }
+        int n = sauvegarde.optJSONArray("flows").length();
+        new AlertDialog.Builder(this).setTitle("Import " + n + (n == 1 ? " flow?" : " flows?"))
+                .setMessage("A flow that has the same identity as one you already have replaces it (built-in flows included). "
+                        + "The other flows are added. Your other flows are not touched.")
+                .setPositiveButton("Import", (d, w) -> {
+                    try {
+                        int fait = FlowBackup.apply(magasin(this), sauvegarde, imagesDossier(this));
+                        Toast.makeText(this, "Imported " + fait + (fait == 1 ? " flow." : " flows."), Toast.LENGTH_LONG).show();
+                        afficher();
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        Toast.makeText(this, "Import failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
                 }).setNegativeButton("Cancel", null).show();
     }
 
