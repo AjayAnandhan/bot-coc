@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="description_accessibilite">Taps the Clash of Clans screen for you while the bot runs, shows the floating pill over the game, and stops the bot when you long-press volume down.</string>
+  <string name="accessibility_description">Taps the Clash of Clans screen for you while the bot runs, shows the floating pill over the game, and stops the bot when you long-press volume down.</string>
 </resources>

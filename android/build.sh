@@ -14,7 +14,7 @@ PASS=botcoc
 OUT=build
 
 if [ ! -f "$CV/classes.jar" ]; then
-  python3 -I tools/zip_distant.py https://repo1.maven.org/maven2/org/opencv/opencv/4.12.0/opencv-4.12.0.aar \
+  python3 -I tools/remote_zip.py https://repo1.maven.org/maven2/org/opencv/opencv/4.12.0/opencv-4.12.0.aar \
     "$CV" classes.jar jni/arm64-v8a/libopencv_java4.so jni/arm64-v8a/libc++_shared.so
 fi
 if [ ! -f "$KS" ]; then
