@@ -10,10 +10,10 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/** La carte vue dans les deux positions fixes de la caméra (dézoom maximal, en butée). Une case
- *  (i, j) : i va du bord haut-droite (i0) au bord bas-gauche (i1), j du bord haut-gauche (j0) au
- *  bord bas-droite (j1). En vue haut : point = sommet + i·(-a, b) + j·(a, b) ; la vue bas est la
- *  vue haut décalée. Bords gardés dans templates/map.json. */
+/** The map seen from the two fixed camera positions (maximum zoom-out, at the limit). A cell
+ *  (i, j): i goes from the top-right edge (i0) to the bottom-left edge (i1), j from the top-left edge (j0) to the
+ *  bottom-right edge (j1). In the top view: point = apex + i·(-a, b) + j·(a, b); the bottom view is the
+ *  top view shifted. Edges kept in templates/map.json. */
 final class GridMap {
     static final String[] KEYS = {"i0", "j0", "i1", "j1"};
 
@@ -110,8 +110,8 @@ final class GridMap {
         }
     }
 
-    /** Une mesure de la vue bas : utilisée pour ce combat, et gardée (les 9 dernières) pour que
-     *  la position habituelle soit leur médiane. */
+    /** A measurement of the bottom view: used for this battle, and kept (the last 9) so that
+     *  the usual position is their median. */
     void noteOffset(double[] measure) {
         offset = new double[]{Math.round(measure[0] * 10) / 10.0, Math.round(measure[1] * 10) / 10.0};
         while (measuredOffsets.size() > 8) measuredOffsets.remove(0);
@@ -152,7 +152,7 @@ final class GridMap {
         return r;
     }
 
-    /** Cases le long des deux bords visibles dans cette vue, à « retrait » cases du bord. */
+    /** Cells along the two edges visible in this view, at "inset" cells from the edge. */
     List<double[]> rowIndex(String cameraView, double inset) {
         List<double[]> cells = new ArrayList<>();
         if (cameraView.equals("top")) {
@@ -169,7 +169,7 @@ final class GridMap {
         return cells;
     }
 
-    /** Points d'écran de la rangée du bord, hors boutons et affichages. */
+    /** Screen points of the edge row, outside buttons and HUD. */
     List<int[]> path(String cameraView, List<double[]> zones, double inset) {
         List<int[]> points = new ArrayList<>();
         for (double[] c : rowIndex(cameraView, inset)) {
@@ -179,7 +179,7 @@ final class GridMap {
         return points;
     }
 
-    /** Cases à essayer pour trouver un bord, de l'extérieur de la carte vers l'intérieur. */
+    /** Cells to try to find an edge, from the outside of the map inward. */
     List<double[]> probes(String key, int position) {
         double pi = phase[0], pj = phase[1];
         List<double[]> r = new ArrayList<>();
@@ -192,7 +192,7 @@ final class GridMap {
         return r;
     }
 
-    /** La première case acceptée (en venant de l'extérieur) est la rangée du bord. */
+    /** The first accepted cell (coming from the outside) is the edge row. */
     void setEdge(String key, double[] cell) {
         try {
             double value = key.charAt(0) == 'i' ? cell[0] : cell[1];
@@ -216,7 +216,7 @@ final class GridMap {
         }
     }
 
-    /** Un bord trouvé donne le bord opposé (44 cases plus loin). True si tout est connu. */
+    /** A found edge gives the opposite edge (44 cells further). True if everything is known. */
     boolean completeEdges() {
         try {
             for (String[] pair : new String[][]{{"i0", "i1"}, {"j0", "j1"}}) {

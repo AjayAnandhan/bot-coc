@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Construit l'appli Bot CoC pour le téléphone : ./build.sh → build/bot-coc.apk
-# Sans Gradle. OpenCV (partie arm64 seulement, ~10 Mo) est récupéré au besoin.
+# Builds the Bot CoC app for the phone: ./build.sh → build/bot-coc.apk
+# No Gradle. OpenCV (arm64 part only, ~10 MB) is fetched when needed.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -9,7 +9,7 @@ BT="$SDK/build-tools/36.0.0"
 JAR="$SDK/platforms/android-36/android.jar"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk}"
 CV=libs/opencv-4.12.0
-KS=keystore.jks          # à garder : sans lui, plus de mise à jour possible
+KS=keystore.jks          # keep it: without it, updates can no longer be installed
 PASS=botcoc
 OUT=build
 
@@ -27,7 +27,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/assets/templates" "$OUT/lib/
 
 # bot templates (templates/), without the debug captures
 cp -r ../templates/. "$OUT/assets/templates/"
-# ce que le bot du PC a réappris tout seul reste sur le PC (le téléphone tient le sien)
+# what the PC bot relearned by itself stays on the PC (the phone keeps its own)
 rm -rf "$OUT/assets/templates/previous" "$OUT/assets/templates/repairs.json"
 (cd "$OUT/assets/templates" && find . -type f -name '*.png' -o -type f -name '*.json' | sort > ../list.txt)
 cp "$CV"/jni/arm64-v8a/*.so "$OUT/lib/arm64-v8a/"

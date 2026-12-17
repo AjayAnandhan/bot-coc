@@ -4,9 +4,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** Commandes depuis le PC (adb, réservées au shell par la permission DUMP) :
- *  am broadcast -n fr.glime.botcoc/.Commande -a fr.glime.botcoc.LANCER [--ei attaques 1 --ez debug true]
- *  … ARRETER, CAPTURE (enregistre l'écran vu par le bot dans debug/). */
+/** Commands from the PC (adb, reserved to the shell by the DUMP permission):
+ *  am broadcast -n app.botcoc/.Command -a app.botcoc.LAUNCH [--ei attacks 1 --ez debug true]
+ *  … STOP, CAPTURE (saves the screen as the bot sees it into debug/). */
 public final class Command extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {

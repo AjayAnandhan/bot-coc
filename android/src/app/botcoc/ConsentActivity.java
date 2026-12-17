@@ -5,7 +5,7 @@ import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
 
-/** Demande « Partager l'écran avec Bot CoC ? », puis démarre le partage (et le bot). */
+/** Asks "Share the screen with Bot CoC?", then starts the sharing (and the bot). */
 public final class ConsentActivity extends Activity {
     private boolean launch;
 

@@ -2,9 +2,9 @@ package app.botcoc;
 
 import org.opencv.imgproc.Imgproc;
 
-/** Une capture. Celle du partage d'écran arrive à la moitié de la taille de l'écran : l'image
- *  pleine taille n'est fabriquée qu'au premier accès à img(), gris() sort de la petite et
- *  zone() n'agrandit que le morceau demandé. Coordonnées toujours en pixels de l'écran. */
+/** A capture. The one from screen sharing arrives at half the screen size: the full-size
+ *  image is only built at the first access to img(), gray() comes from the small one and
+ *  zone() only enlarges the requested piece. Coordinates always in screen pixels. */
 final class Screen {
     final int w, h;
     private final Img small;
@@ -40,7 +40,7 @@ final class Screen {
         return gray;
     }
 
-    /** Le gris réduit encore de moitié (quart de l'écran) : premier passage des recherches. */
+    /** The gray reduced by half again (a quarter of the screen): first pass of the searches. */
     synchronized Img gray4() {
         if (gray4 == null) gray4 = gray().factor(0.5, Imgproc.INTER_AREA);
         return gray4;

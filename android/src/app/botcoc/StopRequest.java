@@ -1,6 +1,6 @@
 package app.botcoc;
 
-/** Arrêt demandé (bouton, notification, volume bas) : remonte jusqu'à la boucle. */
+/** Stop requested (button, notification, volume down): goes back up to the loop. */
 final class StopRequest extends RuntimeException {
     StopRequest() { super("stop requested"); }
 }

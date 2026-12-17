@@ -3,7 +3,7 @@ package app.botcoc;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** Réglages de l'appli (mêmes valeurs par défaut que l'appli du PC). */
+/** App settings (same default values as the PC app). */
 final class AppSettings {
     private AppSettings() {}
 

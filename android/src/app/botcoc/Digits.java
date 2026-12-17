@@ -12,11 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Lecture des chiffres du jeu : butin, « Dégâts généraux », compteurs « x50 », étoiles. */
+/** Reading the game's digits: loot, "Total Damage", "x50" counters, stars. */
 final class Digits {
     private Digits() {}
 
-    /** Masque binaire d'un caractère (valeurs 0 ou 1). */
+    /** Binary mask of a character (values 0 or 1). */
     static final class Mask {
         final int w, h;
         final byte[] p;
@@ -48,7 +48,7 @@ final class Digits {
         }
     }
 
-    /** Un caractère lu : (caractère, score de 0 à 1). */
+    /** A character read: (character, score from 0 to 1). */
     static final class ReadResult {
         final String c;
         final double s;
@@ -59,7 +59,7 @@ final class Digits {
         }
     }
 
-    private static Map<String, List<float[]>> glyphs;     // vecteurs centrés
+    private static Map<String, List<float[]>> glyphs;     // centered vectors
     private static Map<String, List<Double>> norms;
 
     static synchronized Map<String, List<float[]>> models() {
@@ -97,7 +97,7 @@ final class Digits {
         return glyphs;
     }
 
-    /** Composantes connexes (8 voisins) : {n, stats (x, y, w, h, aire) × n, étiquettes}. */
+    /** Connected components (8 neighbors): {n, stats (x, y, w, h, area) × n, labels}. */
     static final class Components {
         final int n;
         final int[] stats;
@@ -140,8 +140,8 @@ final class Digits {
         }
     }
 
-    /** Caractères d'une ligne de texte du jeu (clairs, cernés de noir), de gauche à droite,
-     *  découpés s'ils se touchent. */
+    /** Characters of a line of game text (light, outlined in black), from left to right,
+     *  split if they touch. */
     static List<Mask> glyphs(Img roi, double refH) {
         List<Mask> output = new ArrayList<>();
         if (roi.empty()) return output;
@@ -185,9 +185,9 @@ final class Digits {
             if (k <= 1) {
                 output.add(mk);
             } else {
-                // chiffres collés : en k - 1, k ou k + 1 morceaux (deux « 0 » collés sont plus larges
-                // que deux chiffres moyens) ; on garde la découpe dont le morceau le moins
-                // ressemblant ressemble le plus à un caractère
+                // stuck digits: in k - 1, k or k + 1 pieces (two stuck "0" are wider
+                // than two average digits); keep the split whose least
+                // similar piece is the most similar to a character
                 List<Mask> better = null;
                 double betterScore = 0;
                 for (int n = k - 1; n <= k + 1; n++) {
@@ -207,7 +207,7 @@ final class Digits {
         return output;
     }
 
-    /** Un masque de k caractères collés, coupé aux colonnes les plus creuses. */
+    /** A mask of k stuck characters, cut at the emptiest columns. */
     private static List<Mask> cutOut(Mask mk, int k, double lt) {
         int cw = mk.w, ch = mk.h;
         int[] cols = new int[cw];
@@ -243,7 +243,7 @@ final class Digits {
         return parts;
     }
 
-    /** Masque d'un caractère centré dans un cadre fixe de 24×28 (proportions conservées). */
+    /** Mask of a character centered in a fixed 24×28 frame (proportions kept). */
     static float[] normalize(Mask mk) {
         int h = mk.h, w = mk.w;
         int widthPx = Math.max(w, Img.roundShape(0.9 * h));
@@ -299,7 +299,7 @@ final class Digits {
         return new ReadResult(bestC, bestS);
     }
 
-    /** Plus grande tache pleine et à peu près ronde d'un masque : {x, y, w, h} ou null. */
+    /** Largest solid, roughly round blob of a mask: {x, y, w, h} or null. */
     static int[] blob(byte[] mask, int w, int h, double minArea) {
         Components cc = components(mask, w, h, false);
         int choice = -1;
@@ -311,8 +311,8 @@ final class Digits {
         return choice < 0 ? null : new int[]{cc.x(choice), cc.y(choice), cc.lw(choice), cc.lh(choice)};
     }
 
-    /** Chiffres (masques) des trois lignes du butin disponible : or, élixir, élixir noir ; null
-     *  si l'écran n'affiche pas de butin. */
+    /** Digits (masks) of the three lines of available loot: gold, elixir, dark elixir; null
+     *  if the screen shows no loot. */
     static List<List<Mask>> lootLines(Screen screen) {
         Img zone = screen.zone(0, 0, (int) (0.25 * screen.w), (int) (0.40 * screen.h));
         Img hsv = zone.hsv();
@@ -342,7 +342,7 @@ final class Digits {
         return lines;
     }
 
-    /** Masque débarrassé de ses lignes et colonnes vides. */
+    /** Mask stripped of its empty rows and columns. */
     static Mask crop(Mask mk) {
         int l0 = -1, l1 = -1, c0 = -1, c1 = -1;
         for (int y = 0; y < mk.h; y++) {
@@ -360,10 +360,10 @@ final class Digits {
     }
 
     static final String DIGITS = "0123456789";
-    /** Au-delà, une lecture du butin est fausse (chiffres mal coupés). */
+    /** Above this, a loot reading is wrong (badly split digits). */
     static final long MAX_LOOT = 20_000_000;
 
-    /** Un glyphe large et mal reconnu est essayé coupé en deux à chaque colonne. */
+    /** A wide, poorly recognized glyph is tried split in two at every column. */
     static List<ReadResult> readDigits(List<Mask> masks) {
         List<ReadResult> output = new ArrayList<>();
         for (Mask m : masks) {
@@ -468,7 +468,7 @@ final class Digits {
         return t;
     }
 
-    /** Butin disponible affiché en haut à gauche pendant l'observation, ou null. */
+    /** Available loot shown at the top left during the scouting, or null. */
     static Loot readLoot(Screen screen) {
         List<List<Mask>> lines = lootLines(screen);
         if (lines == null) return null;
@@ -488,7 +488,7 @@ final class Digits {
         return new Loot(values[0], values[1], values[2]);
     }
 
-    /** « Dégâts généraux » (0 à 100) en bas à droite pendant un combat, ou null. */
+    /** "Total Damage" (0 to 100) at the bottom right during a battle, or null. */
     static Integer readDamage(Screen screen) {
         int w = screen.w, h = screen.h;
         Img roi = screen.zone(0.885 * w, 0.722 * h, 0.956 * w, 0.780 * h);
@@ -496,7 +496,7 @@ final class Digits {
         return v != null && v <= 100 ? (int) (long) v : null;
     }
 
-    /** Étoiles gagnées (0 à 3), à gauche des « Dégâts généraux ». */
+    /** Stars earned (0 to 3), to the left of "Total Damage". */
     static int stars(Screen screen) {
         int w = screen.w, h = screen.h, n = 0;
         for (double fx : new double[]{0.8573, 0.8782, 0.8983}) {
@@ -510,14 +510,14 @@ final class Digits {
         return n;
     }
 
-    /** Nombre en haut d'une carte (« x50 » → 50), ou null (héros, engin de siège…). */
+    /** Number at the top of a card ("x50" → 50), or null (heroes, siege machines…). */
     static Integer readCounter(Screen screen, Card card) {
         Integer n = readCounter(screen, card, 0.2);
         return n != null ? n : readCounter(screen, card, 0.05);
     }
 
-    /** La zone lue déborde de `haut` (fraction de la carte) au-dessus d'elle : une carte
-     *  sélectionnée remonte un peu. Si le décor au-dessus gêne, on relit sans le débord. */
+    /** The area read overflows by `top` (fraction of the card) above it: a selected card
+     *  rises a little. If the scenery above gets in the way, it is read again without the overflow. */
     static Integer readCounter(Screen screen, Card card, double top) {
         int w = card.x1 - card.x0, h = card.y1 - card.y0;
         Img roi = screen.zone(card.x0 + (int) (0.25 * w), Math.max(0, card.y0 - (int) (top * h)), card.x1, card.y0 + (int) (0.3 * h));

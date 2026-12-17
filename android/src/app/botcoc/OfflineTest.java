@@ -5,8 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Essais sans toucher au jeu, lancés par adb (app_process) sur des captures enregistrées :
- *  CLASSPATH=bot-coc.apk app_process / fr.glime.botcoc.Essai DOSSIER test IMAGE… */
+/** Trials without touching the game, launched through adb (app_process) on recorded captures:
+ *  CLASSPATH=bot-coc.apk app_process / app.botcoc.OfflineTest DIR test IMAGE… */
 public final class OfflineTest {
     private OfflineTest() {}
 
@@ -43,9 +43,9 @@ public final class OfflineTest {
 
     private static double ms(long t0) { return (System.nanoTime() - t0) / 1e6; }
 
-    /** Essai DOSSIER reparation BOUTON AVANT APRES : rejoue le réapprentissage d'un bouton
-     *  redessiné. AVANT = l'écran où il n'est plus reconnu, APRES = l'écran qu'il ouvre une fois
-     *  touché. DOSSIER/templates doit contenir l'ancien modèle et un boutons.json avec sa place. */
+    /** OfflineTest DIR repair BUTTON BEFORE AFTER: replays the relearning of a redrawn button.
+     *  BEFORE = the screen where it is no longer recognized, AFTER = the screen it opens once
+     *  tapped. DIR/templates must contain the old template and a buttons.json with its place. */
     private static void repair(String[] a) {
         String button = a[2];
         Img before = Img.read(new File(a[3]), true), after = Img.read(new File(a[4]), true);
@@ -139,7 +139,7 @@ public final class OfflineTest {
         }
     }
 
-    /** Ce que coûte la boucle d'attente d'un écran (attendre()) quand les boutons sont absents. */
+    /** What the waiting loop for a screen (waitFor()) costs when the buttons are absent. */
     private static void waiting(Screen screen) {
         Templates.forget();
         List<String> names = new ArrayList<>(List.of("end_battle", "find_match", "attack", "battle", "search_return_home"));

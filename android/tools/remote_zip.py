@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Lit un zip distant par morceaux (requêtes Range) : on ne télécharge que ce qu'on extrait.
+# Reads a remote zip in pieces (Range requests): only what is extracted gets downloaded.
 import io, sys, urllib.request, zipfile
 
 class Distant(io.RawIOBase):
     def __init__(self, url):
-        self.url, self.pos, self.lus = url, 0, 0
+        self.url, self.pos, self.bytes_read = url, 0, 0
         r = urllib.request.urlopen(urllib.request.Request(url, method="HEAD"))
         self.taille = int(r.headers["Content-Length"])
     def seekable(self): return True
@@ -19,7 +19,7 @@ class Distant(io.RawIOBase):
         fin = min(self.taille, self.pos + n) - 1
         req = urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{fin}"})
         data = urllib.request.urlopen(req).read()
-        self.pos += len(data); self.lus += len(data)
+        self.pos += len(data); self.bytes_read += len(data)
         b[:len(data)] = data
         return len(data)
 
@@ -29,4 +29,4 @@ z = zipfile.ZipFile(io.BufferedReader(f, 1 << 16))
 for nom in sys.argv[3:]:
     z.extract(nom, sys.argv[2])
     print(nom)
-print(f"téléchargé : {f.lus/1e6:.1f} Mo", file=sys.stderr)
+print(f"downloaded: {f.bytes_read/1e6:.1f} MB", file=sys.stderr)

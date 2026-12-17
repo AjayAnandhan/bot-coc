@@ -1,6 +1,6 @@
 package app.botcoc;
 
-/** L'écran attendu n'est pas venu : le cycle repart de zéro. */
+/** The expected screen did not come: the cycle starts over. */
 final class Stuck extends RuntimeException {
     final transient Screen screen;
 

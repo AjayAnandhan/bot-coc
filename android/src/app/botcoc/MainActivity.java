@@ -31,8 +31,8 @@ import java.util.Locale;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 
-/** L'écran de l'appli, comme celle du PC : village, curseurs, butin, Lancer/Arrêter, compteurs,
- *  journal (ou état actuel). */
+/** The app screen, like the PC one: village, sliders, loot, Launch/Stop, counters,
+ *  log (or current state). */
 public final class MainActivity extends Activity {
     private static final int BLACK = 0xFF000000, CARD_BG = 0xFF0A0A0A, BORDER = 0xFF3A0A55, PURPLE = 0xFF61008A;
     private static final int LIGHT_PURPLE = 0xFFC79BE0, TEXT = 0xFFEEEEEE, SOFT = 0xFF9A8AA6;
@@ -84,7 +84,7 @@ public final class MainActivity extends Activity {
         return l;
     }
 
-    /** Bouton arrondi qui reste enfoncé (village, ressources). */
+    /** Rounded button that stays pressed (village, resources). */
     private TextView choice(String s, Supplier<Boolean> tick, Runnable click) {
         TextView b = text(14, 0xFFFFFFFF, false);
         b.setText(s);
@@ -118,7 +118,7 @@ public final class MainActivity extends Activity {
         return w;
     }
 
-    /** Un réglage : titre, case où taper la valeur, curseur à étoile. */
+    /** One setting: title, box where the value is typed, star slider. */
     private LinearLayout setting(String name, Supplier<String> value, Supplier<Double> position, double min, double max,
                                  double step, DoubleConsumer moved, Supplier<Boolean> visible) {
         LinearLayout block = new LinearLayout(this);
@@ -361,7 +361,7 @@ public final class MainActivity extends Activity {
         return LOG_GRAY;
     }
 
-    /** L'état actuel en une phrase, d'après la dernière ligne du journal (comme sur le PC). */
+    /** The current state in one sentence, from the last log line (like on the PC). */
     private void trackPhase(String l) {
         String t = l.replaceFirst("^\\d\\d:\\d\\d:\\d\\d\\s+", "").trim();
         if (t.isEmpty()) return;

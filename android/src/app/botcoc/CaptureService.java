@@ -25,8 +25,8 @@ import org.opencv.core.CvType;
 import org.opencv.core.Mat;
 import org.opencv.imgproc.Imgproc;
 
-/** Partage d'écran : une image fraîche de l'écran à la demande, en demi-taille (1170×540).
- *  Tant que personne ne demande d'image, le partage ne copie rien. */
+/** Screen sharing: a fresh image of the screen on demand, at half size (1170×540).
+ *  As long as nobody asks for an image, the sharing copies nothing. */
 public final class CaptureService extends Service {
     static final String START = "app.botcoc.START";
     static final String STOP = "app.botcoc.STOP";
@@ -56,7 +56,7 @@ public final class CaptureService extends Service {
         return s != null && s.display != null;
     }
 
-    /** Taille réelle de l'écran, en paysage. */
+    /** Real size of the screen, in landscape. */
     static int[] screenSize(Context c) {
         WindowManager wm = c.getSystemService(WindowManager.class);
         android.graphics.Rect b = wm.getMaximumWindowMetrics().getBounds();
@@ -140,11 +140,11 @@ public final class CaptureService extends Service {
         return display != null;
     }
 
-    /** Une image arrivée après l'appel (les anciennes sont jetées), en BGR demi-taille ; null si
-     *  rien n'arrive en `delaiMs` (écran éteint, partage coupé). Si l'écran ne change pas, la
-     *  dernière image reste la bonne. */
-    /** Bot arrêté : plus aucune image n'est produite (aucun calcul ni réveil) ; la prochaine
-     *  demande d'image rallume le partage. */
+    /** An image that arrived after the call (older ones are dropped), in half-size BGR; null if
+     *  nothing arrives within `delayMs` (screen off, sharing cut). If the screen does not change, the
+     *  last image is still the right one. */
+    /** Bot stopped: no image is produced anymore (no computation or wake-up); the next
+     *  image request turns the sharing back on. */
     void standby(boolean yes) {
         synchronized (lock) {
             if (display == null || reader == null || yes == asleep) return;
@@ -214,7 +214,7 @@ public final class CaptureService extends Service {
                     }
                 }
                 Image chosen = fresh != null ? fresh : keeps;
-                if (chosen == null) return last;      // rien de neuf : l'écran n'a pas changé
+                if (chosen == null) return last;      // nothing new: the screen has not changed
                 try {
                     last = convert(chosen);
                     return last;

@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Base des ouvriers : la barre (héros puis camps), la base adverse vue comme un losange,
- *  la pose tout autour, les compétences, le 2e village. Même logique que bot_coc.py --nuit. */
+/** Builder Base: the bar (heroes then camps), the enemy base seen as a diamond,
+ *  deployment all around, the abilities, the 2nd village. Same logic as bot_coc.py --nuit. */
 final class BuilderBase {
     private BuilderBase() {}
 
@@ -31,22 +31,22 @@ final class BuilderBase {
     static final double HERO_OFFSET = 170.0 / 1080;
     static final double R_ISO = 15.84 / 21.2;
     static final double[][] UI = {
-            {0.00, 0.00, 0.18, 0.14},     // défenseur
+            {0.00, 0.00, 0.18, 0.14},     // defender
             {0.39, 0.00, 0.61, 0.13},     // chrono
             {0.79, 0.00, 1.00, 0.14},     // attaquant
-            {0.00, 0.58, 0.16, 0.79},     // bouton rouge
-            {0.89, 0.46, 1.00, 0.67},     // bouton de vitesse
-            {0.82, 0.64, 1.00, 0.80}};    // dégâts
+            {0.00, 0.58, 0.16, 0.79},     // red button
+            {0.89, 0.46, 1.00, 0.67},     // speed button
+            {0.82, 0.64, 1.00, 0.80}};    // damage
 
     static void log(String m) { BotLog.log(m); }
 
-    // ── la barre ──
+    // ── the bar ──
 
     static final class BuilderCard {
         final int x0, x1, rank;
-        final String state;          // dispo, posee, utilisee, grise, ? ; héros : dispo, pose, mort
+        final String state;          // ready, placed_done, used_up, grayed, ? ; hero: ready, placed, dead
         final boolean hero;
-        final String gauge;         // héros posé : « pleine », « charge » ou null
+        final String gauge;         // hero placed: "full", "charging" or null
 
         BuilderCard(int x0, int x1, String state, int rank, boolean hero, String gauge) {
             this.x0 = x0;
@@ -62,7 +62,7 @@ final class BuilderBase {
         String describe() { return hero ? "hero" : "camp " + rank; }
     }
 
-    /** Places des cartes apprises au début du combat : x du héros, x de chaque place de camp. */
+    /** Card slots learned at the start of the battle: hero x, x of each camp slot. */
     static final class Places {
         final int hero;
         final int[] camps;
@@ -95,7 +95,7 @@ final class BuilderBase {
             return r;
         }
 
-        /** Vraie barre de combat ? (le village ou l'écran de fin n'ont pas de cartes à ces places) */
+        /** Real battle bar? (the village or the end screen has no cards at these slots) */
         boolean valid() {
             int n = camps().size();
             return edges >= 2 && (n >= 2 || (hero() != null && n >= 1));
@@ -107,7 +107,7 @@ final class BuilderBase {
         }
     }
 
-    /** Le bas de l'écran (pleine taille) : tout ce que lit la barre, sans agrandir l'image entière. */
+    /** The bottom of the screen (full size): everything the bar reads, without enlarging the whole image. */
     static final class BottomBar {
         final Img img;
         final int y0, w, h;
@@ -119,7 +119,7 @@ final class BuilderBase {
             h = e.h;
         }
 
-        /** img[ya:yb, xa:xb] en coordonnées de l'écran. */
+        /** img[ya:yb, xa:xb] in screen coordinates. */
         Img z(double xa, double ya, double xb, double yb) {
             return img.crop((int) xa, (int) ya - y0, (int) xb, (int) yb - y0);
         }
@@ -157,8 +157,8 @@ final class BuilderBase {
         return (double) n / (z.w * z.h);
     }
 
-    /** Pour chaque colonne : {bord (début de carte probable), gauche (fond de carte à droite),
-     *  profil}. Le bord gauche d'une carte est clair et précédé d'un petit vide sombre. */
+    /** For each column: {edge (probable card start), left (card background on the right),
+     *  profile}. The left edge of a card is light and preceded by a small dark gap. */
     static double[][] cardEdges(BottomBar bottom) {
         int h = bottom.h, w = bottom.w;
         Img z = bottom.z(0, (int) (0.86 * h), w, (int) (0.97 * h));
@@ -202,7 +202,7 @@ final class BuilderBase {
         return s;
     }
 
-    /** Une carte de camp a un bandeau en haut (numéro + barre violette, ou gris si mort). */
+    /** A camp card has a banner at the top (number + purple bar, or gray if dead). */
     static boolean campHeader(BottomBar bottom, double x0, double wide) {
         int h = bottom.h;
         Img z = bottom.z((int) (x0 + 0.40 * wide), (int) (0.80 * h), (int) (x0 + 0.92 * wide), (int) (0.855 * h));
@@ -229,7 +229,7 @@ final class BuilderBase {
         return Img.median(v);
     }
 
-    /** État d'une carte de camp d'après le fond de sa marge gauche et les couleurs du dessin. */
+    /** State of a camp card from the background of its left margin and the colors of the drawing. */
     /** Card state in English, for log lines only (the internal values stay as they are). */
     static String stateInEnglish(String e) {
         switch (e) {
@@ -257,7 +257,7 @@ final class BuilderBase {
         return "used_up";
     }
 
-    /** État du héros (« pose », « mort », « dispo ») et sa jauge de compétence. */
+    /** State of the hero ("placed", "dead", "ready") and its ability gauge. */
     static String[] readHero(BottomBar bottom, double x0, double wide) {
         int h = bottom.h;
         int xa = (int) (x0 + 0.08 * wide), xb = (int) (x0 + 0.92 * wide);
@@ -299,8 +299,8 @@ final class BuilderBase {
         return new String[]{state, gauge};
     }
 
-    /** Places des cartes, apprises sur la barre du début du combat : la rangée régulière des
-     *  camps, prolongée jusqu'à 10 places pour les renforts de l'étape 2, et le héros à gauche. */
+    /** Card slots, learned from the bar at the start of the battle: the regular row of
+     *  camps, extended to 10 slots for the stage 2 reinforcements, and the hero on the left. */
     static Places places(BottomBar bottom, double[] edge, double[] left) {
         int h = bottom.h, w = bottom.w;
         double wide = CARD_WIDTH * h;
@@ -352,7 +352,7 @@ final class BuilderBase {
         return s / (b - a);
     }
 
-    /** Cartes de la barre et leur état ; chaque carte garde sa place (son numéro) tout le combat. */
+    /** Cards of the bar and their state; each card keeps its slot (its number) for the whole battle. */
     static Bar readBar(Screen screen, Places places) {
         BottomBar bottom = new BottomBar(screen);
         int h = bottom.h, w = bottom.w;
@@ -389,7 +389,7 @@ final class BuilderBase {
 
     static Bar readBar(Screen screen) { return readBar(screen, null); }
 
-    // ── où poser ──
+    // ── where to deploy ──
 
     static List<double[]> zones(Screen screen, Bar bar) {
         int w = screen.w, h = screen.h;
@@ -405,8 +405,8 @@ final class BuilderBase {
         return z;
     }
 
-    /** Le losange de la base adverse (en pixels : U = y + R·x, V = y − R·x) et ce qu'il faut pour
-     *  poser autour. */
+    /** The enemy base diamond (in pixels: U = y + R·x, V = y − R·x) and what is needed to
+     *  deploy around it. */
     static final class Base {
         double U0, U1, V0, V1, b;
         int k, sw, sh;
@@ -435,7 +435,7 @@ final class BuilderBase {
         float dens(int x, int y) { return dens[y * sw + x]; }
     }
 
-    /** Netteté (gradient de couleur) de l'image réduite k fois. */
+    /** Sharpness (color gradient) of the image reduced k times. */
     private static float[] texture(Img img, int k, int[] dims) {
         int sw = img.w / k, sh = img.h / k;
         dims[0] = sw;
@@ -472,7 +472,7 @@ final class BuilderBase {
         }
     }
 
-    /** Demi-hauteur b d'une case, mesurée sur le damier du sol nu (période verticale 2b). */
+    /** Half-height b of a cell, measured on the checkerboard of the bare ground (vertical period 2b). */
     static Double cellSize(Img img, boolean[] smooth, int lw, int lh) {
         int w2 = img.w / 2, h2 = img.h / 2, h = img.h;
         Mat m = img.mat(), s = new Mat(), g8 = new Mat(), g = new Mat(), blur = new Mat();
@@ -532,7 +532,7 @@ final class BuilderBase {
         return null;
     }
 
-    /** Le losange de la base adverse, ou null si aucun bâtiment n'est visible au centre. */
+    /** The enemy base diamond, or null if no building is visible in the center. */
     static Base diamond(Screen screen, List<double[]> zones) {
         int k = 3;
         double threshold = 8.0, tau = 0.12;
@@ -612,7 +612,7 @@ final class BuilderBase {
         return base;
     }
 
-    /** Part de pixels occupés dans la bande d'une case derrière ce côté (+ decal cases). */
+    /** Share of occupied pixels in the one-cell band behind this side (+ shift cells). */
     private static Double band(Base L, float[] U, float[] V, boolean[] busy, String side, int shift, double d) {
         int total = 0, occ = 0;
         boolean onU = side.charAt(0) == 'U';
@@ -630,8 +630,8 @@ final class BuilderBase {
         return total > 30 ? (double) occ / total : null;
     }
 
-    /** Jusqu'où l'on peut poser derrière chaque côté (en cases) : jusqu'au bord de la carte, là
-     *  où le sol change franchement de couleur ou se couvre de décor sur deux bandes de suite. */
+    /** How far deployment is possible behind each side (in cells): up to the map edge, where
+     *  the ground clearly changes color or is covered with scenery on two bands in a row. */
     private static void mapEdges(Img img, Base base, float[] U, float[] V) {
         int k = base.k, sw = base.sw, sh = base.sh;
         float[] lab = new float[sw * sh * 3];
@@ -710,8 +710,8 @@ final class BuilderBase {
 
     private static double[] toXY(double u, double v) { return new double[]{(u - v) / (2 * R_ISO), (u + v) / 2}; }
 
-    /** Points où poser, tout autour de la base, à `marge` cases de son losange (coin gauche → haut
-     *  → droit → bas), visibles, hors des affichages et, si solNu, sur du sol sans décor. */
+    /** Points to deploy at, all around the base, at `margin` cells from its diamond (left corner → top
+     *  → right → bottom), visible, outside the HUD and, if bareGround, on ground without scenery. */
     static List<int[]> ring(Base base, double margin, List<double[]> zones, int w, int h, boolean bareGround) {
         Map<String, Double> m = new LinkedHashMap<>(), d = new LinkedHashMap<>();
         for (String c : new String[]{"U0", "U1", "V0", "V1"}) {
@@ -749,7 +749,7 @@ final class BuilderBase {
         return points;
     }
 
-    // ── le combat ──
+    // ── the battle ──
 
     static final class BuilderBattle {
         final Phone phone;
@@ -841,8 +841,8 @@ final class BuilderBase {
             return String.join(", ", l);
         }
 
-        /** Pose les cartes tout autour de la base, espacées ; vérifie ; repose plus loin ce qui a
-         *  été refusé (3 essais), en évitant les endroits déjà refusés. */
+        /** Deploys the cards all around the base, spaced out; checks; redeploys further away what
+         *  was refused (3 tries), avoiding the places already refused. */
         void putDown(Screen screen, Base base, List<double[]> zones, List<BuilderCard> toPlace) {
             List<int[]> refusedOnes = new ArrayList<>(), drawing = null;
             boolean finished = false;
@@ -904,8 +904,8 @@ final class BuilderBase {
             if (debug && drawing != null) Battle.saveImage(annotate(screen, readBar(screen, places), zones, base, drawing), "builder_" + sequence + "_stage" + stage);
         }
 
-        /** Compétence de chaque camp posé : 5 s après sa pose, 2 s au moins après la précédente
-         *  (temps du jeu : divisés par 4 si le combat tourne en ×4). */
+        /** Ability of each deployed camp: 5 s after its deployment, at least 2 s after the previous one
+         *  (game time: divided by 4 if the battle runs at ×4). */
         void schedule() {
             if (!Config.BUILDER_ABILITIES_TROOPS) return;      // no troop abilities in the Builder Base
             double last = 0;
@@ -923,7 +923,7 @@ final class BuilderBase {
             abilities.sort((a, b) -> a[0] != b[0] ? Double.compare(a[0], b[0]) : Double.compare(a[1], b[1]));
         }
 
-        /** Lance les compétences prévues d'ici `avance` s, seulement sur une carte vue verte. */
+        /** Fires the abilities scheduled within the next `advance` s, only on a card seen as green. */
         void abilitiesDue(Bar bar, double advance) {
             while (!abilities.isEmpty()) {
                 double plannedT = abilities.get(0)[0];
@@ -943,8 +943,8 @@ final class BuilderBase {
             }
         }
 
-        /** Compétences à l'heure et surveillance de la barre, jusqu'à ce qu'elle disparaisse (fin
-         *  du combat ou étape suivante). */
+        /** Abilities on time and bar monitoring, until it disappears (end of the
+         *  battle or next stage). */
         void monitor() {
             int absent = 0, newOne = 0;
             double end = Phone.now() + 420, turn = 0;
@@ -1010,9 +1010,9 @@ final class BuilderBase {
         }
     }
 
-    // ── le cycle ──
+    // ── the cycle ──
 
-    /** Du village jusqu'au combat : « Combat » (haches), puis « Trouver ! », jusqu'à la barre. */
+    /** From the village to the battle: "Battle" (axes), then "Find now!", until the bar. */
     static Object[] waitForBattle(Phone phone, double delay) {
         double end = Phone.now() + delay;
         Map<String, Double> last = new LinkedHashMap<>();
@@ -1040,7 +1040,7 @@ final class BuilderBase {
             }
             seenOnes = newOnes;
             if (!newOnes.isEmpty()) {
-                nothingSince = Phone.now() + 30;      // la recherche d'adversaire n'affiche aucun bouton connu
+                nothingSince = Phone.now() + 30;      // the opponent search shows no known button
             } else if (Phone.now() - nothingSince >= SelfRepair.after) {
                 SelfRepair.fix(phone, List.of("builder/battle", "builder/find"), true);
                 nothingSince = Phone.now() + 20;
@@ -1050,7 +1050,7 @@ final class BuilderBase {
         throw new Stuck("the battle didn't start", screen);
     }
 
-    /** Après le combat : « Rentrer ». "combat" si la barre revient (2e village). */
+    /** After the battle: "Return Home". "battle" if the bar comes back (2nd village). */
     static String waitForEnd(Phone phone, double delay) {
         double end = Phone.now() + delay, begin = Phone.now();
         Screen screen = null;

@@ -20,11 +20,11 @@ import java.util.List;
 import java.util.Properties;
 import java.util.zip.CRC32;
 
-/** Copie les modèles du bot (templates/ du PC, dans l'appli) vers les fichiers de l'appli, sans
- *  écraser ce que le bot a appris sur le téléphone (bords de la carte, place des boutons). À
- *  chaque nouvelle version de l'appli, les modèles que l'appli apporte changés sont remplacés :
- *  sinon un bouton refait sur le PC n'arriverait jamais sur le téléphone. Un modèle que l'appli
- *  n'a pas changé reste tel qu'il est sur le téléphone, même si le bot l'a réappris tout seul. */
+/** Copies the bot templates (the PC's templates/, inside the app) to the app files, without
+ *  overwriting what the bot learned on the phone (map edges, button places). At
+ *  every new app version, the templates the app brings changed are replaced:
+ *  otherwise a button redone on the PC would never reach the phone. A template the app
+ *  did not change stays as it is on the phone, even if the bot relearned it by itself. */
 final class TemplateFiles {
     private TemplateFiles() {}
 
@@ -37,7 +37,7 @@ final class TemplateFiles {
         File tracked = new File(Config.templates(), ".installes");
         String version = version(c);
         boolean newer = !version.equals(read(mark));
-        Properties installed = new Properties();        // empreinte de chaque modèle de l'appli déjà copié
+        Properties installed = new Properties();        // fingerprint of each app template already copied
         try (InputStream in = new FileInputStream(tracked)) {
             installed.load(in);
         } catch (IOException ignored) {

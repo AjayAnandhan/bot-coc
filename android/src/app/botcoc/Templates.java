@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Reconnaissance des boutons (templates/*.png), comme locateCenterOnScreen. La taille et la
- *  place de chaque bouton trouvé sont retenues dans templates/boutons.json. */
+/** Button recognition (templates/*.png), like locateCenterOnScreen. The size and
+ *  place of each button found are kept in templates/buttons.json. */
 final class Templates {
     private Templates() {}
 
@@ -61,7 +61,7 @@ final class Templates {
         popups = null;
     }
 
-    /** Le fichier de ce bouton vient d'être refait : ce qui en était retenu est oublié. */
+    /** This button's file was just redone: what was remembered about it is forgotten. */
     static synchronized void forget(String name) {
         models.remove(name);
         absentOnes.remove(name);
@@ -72,7 +72,7 @@ final class Templates {
         lastAll.remove(name);
     }
 
-    /** La prochaine recherche de ce bouton se fera sur tout l'écran, pas seulement à sa place. */
+    /** The next search for this button will cover the whole screen, not only its place. */
     static synchronized void everywhere(String name) { lastSearch.remove(name); }
 
     private static File dataFile(String name) { return new File(Config.templates(), name + ".png"); }
@@ -96,14 +96,14 @@ final class Templates {
 
     static boolean exists(String name) { return load(name) != null; }
 
-    /** On sait déjà où se trouve ce bouton (vu lors d'une session précédente). */
+    /** We already know where this button is (seen in a previous session). */
     static synchronized boolean known(String name) {
         loadMemo();
         return knownZone.containsKey(name);
     }
 
-    /** Reprend la taille et la place des boutons des sessions précédentes (le fichier du PC
-     *  marche aussi : seule la taille du template doit correspondre). */
+    /** Takes back the size and place of the buttons from previous sessions (the PC file
+     *  works too: only the template size has to match). */
     private static synchronized void loadMemo() {
         if (memoLoaded) return;
         memoLoaded = true;
@@ -154,7 +154,7 @@ final class Templates {
         }
     }
 
-    /** Contrôle après la recherche en gris : même couleur moyenne et même contraste. */
+    /** Check after the gray search: same average color and same contrast. */
     private static boolean resembles(Screen screen, String name, int[] box) {
         Model m = load(name);
         int x = box[0], y = box[1], w = box[2], h = box[3];
@@ -180,8 +180,8 @@ final class Templates {
         return popups;
     }
 
-    /** matchTemplate du template à l'échelle e : les `pics` meilleurs emplacements
-     *  {score, x, y, largeur, hauteur} (en demi-résolution), du plus fort au plus faible. */
+    /** matchTemplate of the template at scale e: the best `peaks` locations
+     *  {score, x, width, height} (at half resolution), strongest to weakest. */
     private static List<double[]> compare(Img gray, Img tpl, double e, int peaks) {
         List<double[]> output = new ArrayList<>();
         Mat g = gray.mat(), t0 = tpl.mat(), t = t0, res = new Mat();
@@ -209,9 +209,9 @@ final class Templates {
         }
     }
 
-    /** Même résultat que comparer() sur tout l'écran, ~5 fois plus vite : premier passage au
-     *  quart de la résolution, puis le score exact en demi-résolution autour des meilleurs
-     *  endroits seulement. */
+    /** Same result as compare() on the whole screen, ~5 times faster: first pass at
+     *  quarter resolution, then the exact score at half resolution around the best
+     *  locations only. */
     private static List<double[]> compareFast(Screen screen, Img tpl, double e, int peaks) {
         Img g = screen.gray();
         Mat t0 = tpl.mat(), t = new Mat(), t4 = new Mat(), res = new Mat(), g4 = null;
@@ -276,9 +276,9 @@ final class Templates {
         return name.startsWith("popups/") ? Config.POPUP_THRESHOLD : Config.THRESHOLD;
     }
 
-    /** Meilleure correspondance d'un template (null si pas de fichier), même sous le seuil.
-     *  D'abord là où le bouton était la dernière fois, puis tout l'écran, à plusieurs tailles
-     *  tant que la bonne n'est pas connue. */
+    /** Best match of a template (null if no file), even under the threshold.
+     *  First where the button was last time, then the whole screen, at several sizes
+     *  as long as the right one is not known. */
     static Found search(Screen screen, String name) {
         Model m = load(name);
         if (m == null) return null;
@@ -320,10 +320,10 @@ final class Templates {
             }
             lastSearch.put(name, now);
             if (knownScale.containsKey(name)) {
-                // un bouton connu apparaît à sa place (vérifiée à chaque fois, quelques ms) : sur tout
-                // l'écran, la taille retenue et la normale toutes les 3 s, les tailles voisines toutes
-                // les 15 s (une image prise pendant l'animation d'ouverture d'un menu est 5 % plus
-                // grosse), toutes les tailles toutes les 60 s
+                // a known button appears at its place (checked every time, a few ms): on the whole
+                // screen, the remembered size and the normal one every 3 s, the neighboring sizes every
+                // 15 s (an image taken during a menu's opening animation is 5% bigger),
+                // all sizes every 60 s
                 double e0 = knownScale.get(name);
                 scales.add(e0);
                 if (e0 != 1.0) scales.add(1.0);
@@ -380,7 +380,7 @@ final class Templates {
         return bestOne;
     }
 
-    /** OpenCV ne compare que sur un cœur à la fois : les tailles sont essayées sur 4 cœurs. */
+    /** OpenCV only compares on one core at a time: the sizes are tried on 4 cores. */
     private static final java.util.concurrent.ExecutorService THREADS = java.util.concurrent.Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "search");
         t.setDaemon(true);
@@ -409,15 +409,15 @@ final class Templates {
         return a.score > b.score;
     }
 
-    /** Le bouton s'il est à l'écran, sinon null. */
+    /** The button if it is on screen, else null. */
     static Found locate(Screen screen, String name) {
         Found t = search(screen, name);
         return t != null && t.valid && t.score >= threshold(name) ? t : null;
     }
 
-    /** Ce qu'il y a à la place habituelle d'un bouton, si ça lui ressemble à moitié sans être
-     *  lui : au-dessus du seuil, c'est le même dessin assombri (derrière une fenêtre) ou grisé,
-     *  pas un bouton redessiné. null sinon, ou si sa place n'est pas connue. */
+    /** What is at a button's usual place, if it half-resembles it without being
+     *  it: above the threshold, it is the same drawing darkened (behind a window) or grayed,
+     *  not a redrawn button. null otherwise, or if its place is not known. */
     static Found damaged(Screen screen, String name, double floor) {
         Model m = load(name);
         if (m == null) return null;
@@ -445,10 +445,10 @@ final class Templates {
         return t;
     }
 
-    /** Capture en boucle jusqu'à voir l'un des `cibles`. En attendant, touche les popups puis les
-     *  boutons `enRoute` (dans cet ordre), une fois l'écran posé (bouton vu deux fois de suite au
-     *  même endroit). `patients` : boutons touchés seulement s'ils restent affichés tant de
-     *  secondes. Renvoie {écran, bouton trouvé}. */
+    /** Captures in a loop until one of the `targets` is seen. Meanwhile, taps the popups then the
+     *  `onTheWay` buttons (in that order), once the screen has settled (button seen twice in a row at the
+     *  same place). `waiters`: buttons tapped only if they stay displayed for that many
+     *  seconds. Returns {screen, button found}. */
     static Object[] waitFor(Phone phone, String[] targets, double delay, String[] onTheWay, double step,
                              Map<String, Double> waiters) {
         double end = Phone.now() + delay;
@@ -507,7 +507,7 @@ final class Templates {
                 SelfRepair.fix(phone, Arrays.asList(targets), false);
                 witnessA = Phone.now() + 3;
             }
-            // après un bouton touché, l'écran suivant peut mettre du temps (recherche d'adversaire)
+            // after a button is tapped, the next screen can take a while (opponent search)
             double tap = -99;
             for (double v : lastTap.values()) tap = Math.max(tap, v);
             if (!known && now - nothingSince >= SelfRepair.after && now >= Math.max(trialAt, tap + 30)) {
@@ -525,7 +525,7 @@ final class Templates {
         return m;
     }
 
-    /** Le bouton était-il déjà au même endroit au tour précédent (écran immobile) ? */
+    /** Was the button already at the same place on the previous turn (screen still)? */
     static boolean isSamePlace(Map<String, int[]> seenOnes, String name, Found t, int tolerance) {
         int[] p = seenOnes.get(name);
         return p != null && Math.abs(p[0] - t.x) <= tolerance && Math.abs(p[1] - t.y) <= tolerance;

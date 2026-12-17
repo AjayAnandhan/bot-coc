@@ -1,6 +1,6 @@
 package app.botcoc;
 
-/** Le bouton rouge a disparu : on ne touche plus rien. */
+/** The red button is gone: nothing is touched anymore. */
 final class BattleOver extends RuntimeException {
     BattleOver() { super("end of battle"); }
 }

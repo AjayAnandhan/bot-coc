@@ -4,9 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
-/** Lancer le bot de n'importe où (appli, commande adb) : allume le service d'accessibilité s'il
- *  est coupé (sans fenêtre : permission donnée par adb), attend qu'il soit prêt, puis ouvre le
- *  partage d'écran (sans question : autorisation à vie) et démarre le bot. */
+/** Launching the bot from anywhere (app, adb command): turns on the accessibility service if
+ *  it is off (no prompt: permission granted through adb), waits for it to be ready, then opens the
+ *  screen sharing (no prompt: lifetime authorization) and starts the bot. */
 final class Startup {
     private Startup() {}
 

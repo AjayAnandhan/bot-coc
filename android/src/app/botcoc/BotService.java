@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Service d'accessibilité : les doigts du bot (touches, glissements, pincements), la pastille
- *  par-dessus le jeu, et l'arrêt par un appui long sur volume bas. */
+/** Accessibility service: the bot's fingers (taps, swipes, pinches), the pill
+ *  over the game, and the stop on a long press of volume down. */
 public final class BotService extends AccessibilityService {
     static volatile BotService instance;
 
@@ -42,7 +42,7 @@ public final class BotService extends AccessibilityService {
         verified = 0;
         foreground();
     };
-    /** Écran rallumé, téléphone déverrouillé : le jeu revient souvent sans aucun événement. */
+    /** Screen back on, phone unlocked: the game often returns without any event. */
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
@@ -88,12 +88,12 @@ public final class BotService extends AccessibilityService {
         verified = System.currentTimeMillis();
         main.removeCallbacks(reread);
         if (p.equals(Config.GAME)) announce(true);
-        // bandeau de notification, volet, verrouillage… : la fenêtre active n'a pas forcément
-        // changé, on la relit un peu après au lieu de croire le jeu caché
+        // notification banner, shade, lock screen…: the active window has not necessarily
+        // changed, so it is read again a little later instead of assuming the game is hidden
         else main.postDelayed(reread, 400);
     }
 
-    /** Prévient la pastille quand le jeu apparaît ou disparaît. */
+    /** Tells the pill when the game appears or disappears. */
     private void announce(boolean game) {
         Overlay o = overlay;
         if (o == null || Boolean.valueOf(game).equals(announcement)) return;
@@ -120,10 +120,10 @@ public final class BotService extends AccessibilityService {
         return super.onUnbind(intent);
     }
 
-    /** Appli au premier plan. Les changements d'appli arrivent par les événements ; la fenêtre
-     *  active (question posée au jeu lui-même) n'est revérifiée que toutes les 3 s quand c'est le
-     *  jeu, toutes les 0,4 s sinon (le jeu peut revenir sans événement, après le volet des
-     *  notifications par exemple). */
+    /** App in the foreground. App changes arrive through events; the active window
+     *  (a question asked to the game itself) is rechecked only every 3 s when it is the
+     *  game, every 0.4 s otherwise (the game can come back without an event, after the
+     *  notification shade for example). */
     String foreground() {
         long t = System.currentTimeMillis();
         if (t - verified > (Config.GAME.equals(foreground) ? 3000 : 400)) {
@@ -144,7 +144,7 @@ public final class BotService extends AccessibilityService {
 
     boolean gameInForeground() { return Config.GAME.equals(foreground()); }
 
-    // ── volume bas : appui long = arrêt du bot ──
+    // ── volume down: long press = stop the bot ──
 
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
@@ -179,7 +179,7 @@ public final class BotService extends AccessibilityService {
 
     private static float bound(double v, int max) { return (float) Math.max(0, Math.min(max - 1, v)); }
 
-    /** Envoie un geste et attend sa fin ; false s'il a été annulé. */
+    /** Sends a gesture and waits for its end; false if it was cancelled. */
     private boolean dispatch(GestureDescription g, long duration, float[] zone) {
         CountDownLatch finished = new CountDownLatch(1);
         boolean[] ok = {false};
@@ -217,7 +217,7 @@ public final class BotService extends AccessibilityService {
         return b;
     }
 
-    /** Touches les unes après les autres, par gestes de 20 traits au plus. */
+    /** Taps one after another, in gestures of at most 20 strokes. */
     void touch(int[][] points, int w, int h) { touch(points, w, h, Config.GAP_MS); }
 
     void touch(int[][] points, int w, int h, long gap) {
@@ -256,7 +256,7 @@ public final class BotService extends AccessibilityService {
         }
     }
 
-    /** Pincement : un doigt fixe au centre, l'autre qui s'en rapproche (dézoom) ou s'en éloigne. */
+    /** Pinch: one finger fixed at the center, the other moving toward it (zoom out) or away from it. */
     boolean pinch(boolean zoomOut, int w, int h) {
         Controller.verify();
         float fx = bound(0.50 * w, w), fy = bound(0.45 * h, h);
@@ -288,7 +288,7 @@ public final class BotService extends AccessibilityService {
         }
     }
 
-    /** Ramène Clash of Clans au premier plan. */
+    /** Brings Clash of Clans back to the foreground. */
     boolean openGame() {
         Intent i = getPackageManager().getLaunchIntentForPackage(Config.GAME);
         if (i == null) return false;
@@ -309,8 +309,8 @@ public final class BotService extends AccessibilityService {
         }
     }
 
-    /** Plus de jeu ni de bot depuis 2 min : le service se coupe lui-même (rien ne reste allumé ;
-     *  il sera rallumé au prochain lancement). */
+    /** No game and no bot for 2 min: the service turns itself off (nothing stays on;
+     *  it will be turned back on at the next launch). */
     void cutOut() {
         BotLog.log("Accessibility service turned off (2 min without the game or the bot).");
         disableSelf();

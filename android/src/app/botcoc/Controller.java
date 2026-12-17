@@ -9,7 +9,7 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lance et arrête le bot dans son propre fil ; tient les compteurs affichés par la pastille. */
+/** Starts and stops the bot in its own thread; keeps the counters shown by the pill. */
 final class Controller {
     private Controller() {}
 
@@ -64,7 +64,7 @@ final class Controller {
         notifyUser();
     }
 
-    /** Lit les réglages de l'appli dans Config. */
+    /** Reads the app settings into Config. */
     static void applyChanges(Context c) {
         SharedPreferences p = AppSettings.prefs(c);
         Config.village = p.getString("village", "auto");
@@ -84,10 +84,10 @@ final class Controller {
         Config.debug = p.getBoolean("debug", false);
     }
 
-    /** Démarre le bot (le partage d'écran et le service d'accessibilité doivent être prêts). */
+    /** Starts the bot (screen sharing and the accessibility service must be ready). */
     static synchronized boolean launch(Context c) { return launch(c, null); }
 
-    /** `essai` : réglages à changer pour ce lancement seulement (commande adb). */
+    /** `trial`: settings to change for this launch only (adb command). */
     static synchronized boolean launch(Context c, android.os.Bundle trial) {
         if (running()) return false;
         applyChanges(c);
@@ -134,7 +134,7 @@ final class Controller {
                 BotLog.log("Village detected: " + (n ? "Builder Base" : "main village"));
                 builder = n;
             }
-            double duration = builder ? 0 : Config.duration;     // base des ouvriers : combat jusqu'au bout
+            double duration = builder ? 0 : Config.duration;     // Builder Base: fight to the end
             Battle.loop(phone, Config.attacks, Config.debug, builder, duration);
             end = "Done: " + doneOnes + " attack(s) finished.";
         } catch (StopRequest a) {

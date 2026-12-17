@@ -10,8 +10,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
-/** Curseur de l'appli du PC : piste fine violette, poignée en étoile qui pivote de 45° tant
- *  qu'on la tient. */
+/** Slider of the PC app: thin purple track, star-shaped handle that rotates by 45° while
+ *  it is held. */
 final class SliderView extends View {
     interface Listener { void moved(double v); }
 

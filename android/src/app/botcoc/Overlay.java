@@ -28,8 +28,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** La pastille en haut au centre (étoile, « 3 / 14 », point d'état) et le panneau qui s'ouvre
- *  quand on la touche : bouton Lancer/Arrêter, compteurs, 5 dernières lignes du journal. */
+/** The pill at the top center (star, "3 / 14", status dot) and the panel that opens
+ *  when it is touched: Launch/Stop button, counters, last 5 log lines. */
 final class Overlay {
     static final int BLACK = 0xFF000000, BORDER = 0xFF3A0A55, STAR_COLOR = 0xFFD7A6F0, PURPLE = 0xFF61008A;
     static final int TEXT = 0xFFEEEEEE, SOFT = 0xFF9A8AA6, LOG_NAME = 0xFFC8A6DD, LINE = 0xFF2B1838;
@@ -57,7 +57,7 @@ final class Overlay {
     private final Runnable stopSharing = this::stopUnusedSharing;
     private boolean plannedCut = false;
     static volatile boolean panelVisible = false;
-    /** Luminosité demandée par la pastille pendant le bot (choix « écran au minimum »). */
+    /** Brightness requested by the pill while the bot runs ("screen at minimum" choice). */
     private static final float BOT_LIGHT = 0.01f;
     private volatile long lightTrialUntil = 0;
     private final Controller.Listener controlListener = () -> main.post(this::update);
@@ -75,7 +75,7 @@ final class Overlay {
         main.postDelayed(this::verifyGame, 1000);
     }
 
-    /** Le jeu était peut-être déjà ouvert avant le service : on regarde la fenêtre active. */
+    /** The game may already have been open before the service: we look at the active window. */
     private void verifyGame() {
         gameVisible = service.gameInForeground();
         updateVisibility();
@@ -91,7 +91,7 @@ final class Overlay {
         return g;
     }
 
-    /** L'étoile à quatre branches de l'appli du PC. */
+    /** The four-pointed star of the PC app. */
     static final class Star extends View {
         private final Paint paintObj = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
@@ -218,7 +218,7 @@ final class Overlay {
         lpPanel.setTitle("Bot CoC panel");
     }
 
-    /** Glisser la pastille la déplace ; la toucher ouvre ou ferme le panneau. */
+    /** Dragging the pill moves it; touching it opens or closes the panel. */
     private final class Slider implements View.OnTouchListener {
         float x0, y0;
         int px0, py0;
@@ -296,8 +296,8 @@ final class Overlay {
         }
     }
 
-    /** Ni jeu à l'écran ni bot depuis 2 min : on rend le partage d'écran et on coupe le service
-     *  d'accessibilité (tous deux se rallument sans question au prochain lancement). */
+    /** No game on screen and no bot for 2 min: the screen sharing is released and the accessibility
+     *  service is turned off (both turn back on without a prompt at the next launch). */
     private void stopUnusedSharing() {
         plannedCut = false;
         if (Controller.running() || gameVisible) return;
@@ -307,7 +307,7 @@ final class Overlay {
         service.cutOut();
     }
 
-    /** Essai depuis le PC : écran au minimum pendant `ms`. */
+    /** Trial from the PC: screen at minimum for `ms`. */
     void lightTrial(long ms) {
         main.post(() -> {
             lightTrialUntil = System.currentTimeMillis() + ms;
@@ -355,7 +355,7 @@ final class Overlay {
             int f = lpPill.flags;
             if (Controller.running()) f |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
             else f &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
-            // écran au minimum tant que le bot joue ; normal à l'arrêt, panneau ouvert ou jeu caché
+            // screen at minimum while the bot plays; normal when stopped, panel open or game hidden
             boolean dark = (Controller.running() && gameVisible && !panelOpen) || System.currentTimeMillis() < lightTrialUntil;
             float light = dark ? BOT_LIGHT : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             if (f != lpPill.flags || light != lpPill.screenBrightness) {
@@ -409,8 +409,8 @@ final class Overlay {
         botLog.setText(sb);
     }
 
-    /** Pendant un geste du bot qui passe sur la pastille ou le panneau : ils laissent passer les
-     *  touches. Renvoie de quoi les rendre à nouveau touchables. */
+    /** During a bot gesture that passes over the pill or the panel: they let the
+     *  taps through. Returns what is needed to make them touchable again. */
     Runnable letPass(float[] zone, long durationMs) {
         gestureEnd = System.currentTimeMillis() + durationMs;
         if (Looper.myLooper() == Looper.getMainLooper()) return null;

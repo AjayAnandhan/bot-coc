@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Combat : la barre des troupes (cartes, compteurs, sorts, héros), l'état du combat, les
- *  boutons rouge et vert repérés à leur couleur. */
+/** Battle: the troop bar (cards, counters, spells, heroes), the battle state, the
+ *  red and green buttons spotted by their color. */
 final class Cards {
     private Cards() {}
 
@@ -25,7 +25,7 @@ final class Cards {
 
     // ── couleurs ──
 
-    /** Vrai tant que le bouton rouge « Terminer la bataille » / « Abandonner » est là. */
+    /** True as long as the red "End Battle" / "Surrender" button is there. */
     static boolean inBattle(Screen screen, int[] box) {
         int x = box[0], y = box[1], w = box[2], h = box[3];
         Img z = screen.zone(x, y, x + w, y + h);
@@ -39,7 +39,7 @@ final class Cards {
         return (double) n / total > 0.2;
     }
 
-    /** Part de pixels vifs et colorés : tombe presque à zéro quand une carte grise. */
+    /** Share of bright, colored pixels: drops to almost zero when a card is grayed out. */
     static double colorRate(Img img) {
         if (img.empty()) return Double.NaN;
         Img hsv = img.hsv();
@@ -52,7 +52,7 @@ final class Cards {
 
     private static Img cardImg(Screen screen, Card c) { return screen.zone(c.x0, c.y0, c.x1, c.y1); }
 
-    // ── cartes reconnues par leur dessin ──
+    // ── cards recognized by their drawing ──
 
     private static final class Model {
         String name;
@@ -65,7 +65,7 @@ final class Cards {
 
     static synchronized void forget() { models = null; spells = null; }
 
-    /** Partie centrale d'une carte (le dessin) : {x0, y0, x1, y1} dans la carte. */
+    /** Central part of a card (the drawing): {x0, y0, x1, y1} inside the card. */
     private static int[] art(int w, int h) {
         return new int[]{(int) (0.10 * w), (int) (0.30 * h), (int) (0.90 * w), (int) (0.74 * h)};
     }
@@ -148,7 +148,7 @@ final class Cards {
         return cards;
     }
 
-    // ── cartes vues comme des blocs clairs (décor sombre) ──
+    // ── cards seen as light blocks (dark background) ──
 
     static List<Card> cardsByBrightness(Screen screen) {
         int h = screen.h, w = screen.w;
@@ -202,9 +202,9 @@ final class Cards {
         return cards;
     }
 
-    // ── cartes vues par leur contour sombre (décor clair) ──
+    // ── cards seen by their dark outline (light background) ──
 
-    /** Gris de la barre en entiers, flou vertical 5 lignes (comme cv2.blur sur int16). */
+    /** Integer gray of the bar, 5-line vertical blur (like cv2.blur on int16). */
     private static short[] grayBlur(Screen screen, int y0, int y1, int[] dims, Size kernel) {
         Img z = screen.zone(0, y0, screen.w, y1).gray();
         dims[0] = z.w;
@@ -323,7 +323,7 @@ final class Cards {
         return cards;
     }
 
-    /** Les cartes de la barre du bas, de gauche à droite. */
+    /** The cards of the bottom bar, from left to right. */
     static List<Card> detect(Screen screen) {
         List<Card> knownOnes = knownCards(screen);
         List<Card> others = cardsByBrightness(screen);
@@ -378,7 +378,7 @@ final class Cards {
         return cards;
     }
 
-    /** Retient le dessin des nouvelles cartes sûres (compteur lu, cadre de héros, sort reconnu). */
+    /** Remembers the drawing of new reliable cards (counter read, hero frame, spell recognized). */
     static void learn(Screen screen, List<Card> cards) {
         int newItems = 0;
         for (Card c : cards) {
@@ -443,7 +443,7 @@ final class Cards {
         return bestOne;
     }
 
-    /** Les cartes de héros ont un épais cadre bleu foncé (l'engin de siège, non). */
+    /** Hero cards have a thick dark blue frame (siege machines do not). */
     static boolean heroFrame(Screen screen, Card c) {
         int w = c.x1 - c.x0, h = c.y1 - c.y0;
         Img edge = screen.zone(c.x0, c.y0, c.x0 + Math.max(4, (int) (0.08 * w)), c.y0 + h / 2);
@@ -457,7 +457,7 @@ final class Cards {
         return (double) n / total >= 0.15;
     }
 
-    /** Bande juste au-dessus d'une carte : là qu'apparaît la barre de vie de l'unité posée. */
+    /** Band just above a card: where the health bar of the deployed unit appears. */
     static Img bandAbove(Screen screen, Card c) {
         int hc = c.y1 - c.y0, m = (c.x1 - c.x0) / 20;
         int ya = Math.max(0, c.y0 - (int) (0.27 * hc)), yb = c.y0 - (int) (0.09 * hc);
@@ -465,8 +465,8 @@ final class Cards {
         return screen.zone(c.x0 + m, ya, c.x1 - m, yb);
     }
 
-    /** Une ligne porte-t-elle une barre de vie : remplissage uni vert, jaune, orange ou rouge,
-     *  en retrait des deux bords de la carte et long d'au moins un quart de sa largeur ? */
+    /** Does a row carry a health bar: solid green, yellow, orange or red fill,
+     *  inset from both card edges and at least a quarter of its width long? */
     static boolean healthBar(Img zone) {
         if (zone.empty()) return false;
         Img hsv = zone.hsv();
@@ -501,8 +501,8 @@ final class Cards {
         return false;
     }
 
-    /** Le cadre d'une carte posée monte haut au-dessus d'elle : au moins deux bords horizontaux
-     *  nets qui s'arrêtent aux bords de la carte. */
+    /** The frame of a deployed card rises high above it: at least two sharp horizontal
+     *  edges that stop at the card edges. */
     static boolean frameAbove(Screen screen, Card c) {
         int hc = c.y1 - c.y0, w = c.x1 - c.x0;
         int ya = c.y0 - (int) (0.29 * hc), yb = c.y0 - (int) (0.15 * hc);
@@ -546,14 +546,14 @@ final class Cards {
         return healthBar(bandAbove(screen, c)) || frameAbove(screen, c);
     }
 
-    /** Unité unique (héros, engin) posée ? Oui si sa carte est grise ou si sa barre de vie est
-     *  apparue au-dessus d'elle, dans un cadre. */
+    /** Single unit (hero, siege) deployed? Yes if its card is gray or if its health bar
+     *  appeared above it, in a frame. */
     static boolean deployed(Screen screen, Card c) {
         if (exhausted(screen, c)) return true;
         return !bandAbove(screen, c).empty() && placedPattern(screen, c);
     }
 
-    /** Avant toute touche : compteur de chaque carte, sorts, héros. */
+    /** Before any tap: counter of each card, spells, heroes. */
     static void analyze(Screen screen, List<Card> cards) {
         for (Card c : cards) {
             c.number = Digits.readCounter(screen, c);
@@ -562,7 +562,7 @@ final class Cards {
         }
     }
 
-    /** Rectangles où le déploiement ne doit jamais toucher. */
+    /** Rectangles that deployment must never touch. */
     static List<double[]> forbiddenZones(Screen screen, List<Card> cards, int[] redBox, int[] nextBox) {
         int w = screen.w, h = screen.h;
         int m = (int) (0.015 * w);
@@ -586,7 +586,7 @@ final class Cards {
         return zones;
     }
 
-    // ── boutons repérés à leur couleur ──
+    // ── buttons spotted by their color ──
 
     private static int[] biggestButton(Img zone, int hueMin, int hueMax, boolean red, int satMin, int minVal,
                                         int kernel, double minArea, double rMin, double rMax, double filling) {
@@ -620,7 +620,7 @@ final class Cards {
         return choice < 0 ? null : new int[]{cc.x(choice), cc.y(choice), cc.lw(choice), cc.lh(choice)};
     }
 
-    /** Le bouton rouge « Capituler » / « Terminer la bataille » : {x, y, l, h} ou null. */
+    /** The red "Surrender" / "End Battle" button: {x, y, w, h} or null. */
     static int[] redButton(Screen screen) {
         int h = screen.h, w = screen.w;
         int ya = (int) (0.55 * h), xb = (int) (0.22 * w), yb = (int) (0.82 * h);
@@ -630,7 +630,7 @@ final class Cards {
         return b == null ? null : new int[]{b[0], b[1] + ya, b[2], b[3]};
     }
 
-    /** Centre du plus gros bouton vert vif de la zone (fractions de l'écran), ou null. */
+    /** Center of the biggest bright green button in the area (screen fractions), or null. */
     static int[] greenButton(Screen screen, double[] zone) {
         int h = screen.h, w = screen.w;
         int xa = (int) (zone[0] * w), ya = (int) (zone[1] * h), xb = (int) (zone[2] * w), yb = (int) (zone[3] * h);

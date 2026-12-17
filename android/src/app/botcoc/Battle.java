@@ -22,20 +22,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Le village principal : caméra, pose des troupes et des sorts, fin du combat, le cycle. */
+/** The main village: camera, troop and spell deployment, end of battle, the attack cycle. */
 final class Battle {
     private Battle() {}
 
-    /** Le bot ne peut pas continuer (armée vide…) : arrêt avec ce message. */
+    /** The bot cannot continue (empty army…): stops with this message. */
     static final class BattleEnded extends RuntimeException {
         BattleEnded(String message) { super(message); }
     }
 
     static void log(String m) { BotLog.log(m); }
 
-    // ── caméra ──
+    // ── camera ──
 
-    /** Petite image grise et floue du milieu de l'écran : pour voir si la caméra a bougé. */
+    /** Small gray, blurred image of the middle of the screen: used to see whether the camera moved. */
     static final class Thumbnail {
         final float[] p;
         final int w, h;
@@ -76,7 +76,7 @@ final class Battle {
         }
     }
 
-    /** Attend que l'image se fige (fin du glissement de la caméra ou du dézoom). */
+    /** Waits for the image to settle (end of the camera swipe or of the zoom-out). */
     static void waitForStop(Phone phone, double maxValue) { waitForStop(phone, maxValue, 0.06, 1.2); }
 
     static void waitForStop(Phone phone, double maxValue, double minValue, double threshold) {
@@ -112,7 +112,7 @@ final class Battle {
         return ok;
     }
 
-    /** Dézoom au maximum. La première fois, on vérifie que l'image bouge vraiment. */
+    /** Zooms out to the maximum. The first time, checks that the image really moves. */
     static boolean zoomOutCamera(Phone phone) {
         if (phone.verifiedZoomOut) return pinches(phone, Config.PINCHES);
         Thumbnail before = thumbnail(phone);
@@ -135,7 +135,7 @@ final class Battle {
         return true;
     }
 
-    /** Caméra en butée : « haut » = tout en haut à gauche, « bas » = tout en bas à droite. */
+    /** Camera at its limit: "top" = top-left corner, "bottom" = bottom-right corner. */
     static void goToView(Phone phone, String cameraView, int w, int h) {
         double[] a, b;
         if (cameraView.equals("top")) {
@@ -149,7 +149,7 @@ final class Battle {
         waitForStop(phone, 0.5);
     }
 
-    /** Décalage réel entre la vue haut et la vue bas (en pixels de l'étalonnage), ou null. */
+    /** Actual offset between the top view and the bottom view (in calibration pixels), or null. */
     static double[] measureOffset(Screen top, Screen bottom, GridMap gridMap, List<double[]> zones) {
         int w = top.w, h = top.h;
         List<double[]> zs = new ArrayList<>();
@@ -211,7 +211,7 @@ final class Battle {
         return false;
     }
 
-    /** k points régulièrement espacés le long du chemin, décalés d'une fraction du chemin. */
+    /** k evenly spaced points along the path, shifted by a fraction of the path. */
     static List<int[]> redistribute(List<int[]> path, int k, double offset) {
         int n = path.size();
         List<int[]> r = new ArrayList<>();
@@ -220,8 +220,8 @@ final class Battle {
         return r;
     }
 
-    /** (dernier écran, jusqu'à n points) où bougent le plus de troupes : trois images à 0,12 s
-     *  d'écart comparées en quart de résolution, sur la carte seulement. */
+    /** (last screen, up to n points) where the most troops move: three frames 0.12 s apart,
+     *  compared at quarter resolution, on the map only. */
     static Object[] troopHotspots(Phone phone, GridMap gridMap, String cameraView, List<double[]> zones, int n, List<double[]> avoided) {
         double k = 2 / Config.DOWNSCALE;
         Img[] images = new Img[3];
@@ -285,7 +285,7 @@ final class Battle {
 
     static int[] redBand(int[] box) { return new int[]{box[1] - 4, box[1] + box[3] + 4}; }
 
-    /** Envoie les touches par paquets de RAFALE ; entre deux paquets, vérifie que le combat continue. */
+    /** Sends the taps in bursts of BURST; between two bursts, checks that the battle is still going. */
     static void burst(Phone phone, List<int[]> taps, int[] box) {
         for (int k = 0; k < taps.size(); k += Config.BURST) {
             if (k > 0 && !Cards.inBattle(phone.capture(), box)) throw new BattleOver();
@@ -294,7 +294,7 @@ final class Battle {
         }
     }
 
-    /** Combien d'unités de cette carte ne sont pas encore sorties (0 = tout est posé). */
+    /** How many units of this card have not come out yet (0 = everything is placed). */
     static int rest(Screen screen, Card c) {
         if ((c.number != null && c.number == 0) || c.points.isEmpty()) return 0;
         if (c.number == null) return Cards.deployed(screen, c) ? 0 : 1;
@@ -303,7 +303,7 @@ final class Battle {
         return n != null ? n : 0;
     }
 
-    // ── déploiement ──
+    // ── deployment ──
 
     static final class Deployment {
         final Phone phone;
@@ -370,7 +370,7 @@ final class Battle {
             return String.join(", ", parts);
         }
 
-        /** Trouve les bords de cette vue s'ils ne sont pas encore connus : une troupe à la fois. */
+        /** Finds the edges of this view if they are not known yet: one troop at a time. */
         void probeAt(String cameraView) {
             List<String> keys = new ArrayList<>();
             for (String k : cameraView.equals("top") ? new String[]{"i0", "j0"} : new String[]{"i1", "j1"}) {
@@ -426,7 +426,7 @@ final class Battle {
             return r;
         }
 
-        /** Pose dans la vue courante : troupes, puis héros/engin (les sorts viennent après). */
+        /** Deploys in the current view: troops, then heroes/siege (spells come after). */
         List<int[]> putDownView(String cameraView, Screen screen) {
             List<int[]> path = gridMap.path(cameraView, zones, 0.5);
             if (path.isEmpty()) throw new Stuck("no deploy point in the " + (cameraView.equals("top") ? "top" : "bottom") + " view", screen);
@@ -460,7 +460,7 @@ final class Battle {
             return path;
         }
 
-        /** Contrôles dans la vue bas : on repose ce qui n'est pas sorti, jusqu'à 3 fois. */
+        /** Checks in the bottom view: redeploys what did not come out, up to 3 times. */
         void fillIn(List<int[]> path) {
             for (int pass = 0; pass < 4; pass++) {
                 lastBar = captureBar();
@@ -556,7 +556,7 @@ final class Battle {
             launchSpells();
         }
 
-        /** Moins de groupes visibles que de sorts : m autres points entre les poses et le centre. */
+        /** Fewer visible groups than spells: m other points between the drops and the center. */
         List<int[]> fallbackPoints(String cameraView, int m) {
             double[] c = gridMap.center();
             double[] center = gridMap.screen(cameraView, c[0], c[1]);
@@ -576,8 +576,8 @@ final class Battle {
             return points;
         }
 
-        /** Sorts une fois toutes les troupes posées, sur les groupes les plus nombreux : la moitié
-         *  dans la vue bas, le reste dans la vue haut. */
+        /** Spells once all the troops are placed, on the largest groups: half in the bottom view,
+         *  the rest in the top view. */
         @SuppressWarnings("unchecked")
         /** Camera position after the deployment: the "bottom" view. */
         String currentView = "bottom";
@@ -690,7 +690,7 @@ final class Battle {
             if (launchedOnes == 0) goTo(cameraView.equals("bottom") ? "top" : "bottom");   // nobody here: look on the other side
         }
 
-        /** Spells that go on a building: find it on the screen (templates/cibles/<spell>/), drop them there. */
+        /** Spells that go on a building: find it on the screen (templates/targets/<spell>/), drop them there. */
         void launchTargetSpells(List<Card> group) {
             Map<Card, Integer> remaining = new java.util.LinkedHashMap<>();
             for (Card c : group) remaining.put(c, c.number == null || c.number <= 0 ? 1 : c.number);
@@ -736,7 +736,7 @@ final class Battle {
                     continue;
                 }
                 if (p == null) {
-                    log("  " + name + ": no target found, " + n + " kept (put target pictures in templates/cibles/" + name + "/)");
+                    log("  " + name + ": no target found, " + n + " kept (put target pictures in templates/targets/" + name + "/)");
                     continue;
                 }
                 List<int[]> pts = new ArrayList<>();
@@ -747,7 +747,7 @@ final class Battle {
         }
     }
 
-    /** Pose toute l'armée. False si le combat s'est terminé avant la fin. */
+    /** Deploys the whole army. False if the battle ended before the end. */
     static boolean deploy(Phone phone, List<Card> cards, List<double[]> zones, int[] box, GridMap gridMap, boolean debug, int sequence) {
         try {
             new Deployment(phone, cards, zones, box, gridMap, debug, sequence).launch();
@@ -763,13 +763,13 @@ final class Battle {
     static int[][] heroesWaiting = null;
     static double heroAt = 0;
 
-    // ── fin anticipée ──
+    // ── early end ──
 
-    /** Appuie sur « Capituler » / « Terminer la bataille » puis confirme. */
+    /** Taps "Surrender" / "End Battle", then confirms. */
     static boolean giveUp(Phone phone, int[] box, String reason) { return giveUp(phone, box, reason, false); }
 
-    /** `reessai` : la fenêtre de confirmation est peut-être déjà ouverte (pas reconnue la première
-     *  fois) : son bouton vert, s'il est là et immobile, est touché sans retoucher le rouge. */
+    /** `retry`: the confirmation window may already be open (not recognized the first
+     *  time): its green button, if present and still, is tapped without tapping the red one again. */
     static boolean giveUp(Phone phone, int[] box, String reason, boolean retry) {
         Screen screen = phone.capture();
         if (retry) {
@@ -816,9 +816,9 @@ final class Battle {
         return true;
     }
 
-    // ── vitesse du combat ──
+    // ── battle speed ──
 
-    /** {"1x" ou "4x", Trouve} ou null si le bouton n'est pas à l'écran ou si la lecture est douteuse. */
+    /** {"1x" or "4x", Found} or null if the button is not on screen or the reading is doubtful. */
     static Object[] readSpeed(Screen screen) {
         Found t1 = Templates.search(screen, "speed_1x"), t4 = Templates.search(screen, "speed_4x");
         double s1 = t1 != null && t1.valid ? t1.score : 0.0;
@@ -827,8 +827,8 @@ final class Battle {
         return s1 > s4 ? new Object[]{"1x", t1} : new Object[]{"4x", t4};
     }
 
-    /** Bouton de vitesse : il apparaît quand il reste 1 min. Touché sur 1x, puis relu : resté sur 1x,
-     *  il est retouché une seule fois, et c'est noté. Absent à VITESSE_MANQUE s : une ligne et une capture. */
+    /** Speed button: it appears when 1 min is left. Tapped on 1x, then read again: if it stayed on 1x,
+     *  it is tapped one more time only, and that is noted. Absent at SPEED_MISSING s: one line and a capture. */
     static final class SpeedInfo {
         final Phone phone;
         double nextOne = 0;
@@ -866,7 +866,7 @@ final class Battle {
         }
     }
 
-    // ── le cycle ──
+    // ── the cycle ──
 
     static Screen waitNextVillage(Phone phone, Found button) {
         double begin = Phone.now();
@@ -884,7 +884,7 @@ final class Battle {
         throw new Stuck("the next village didn't show up within 45 s");
     }
 
-    /** {écran, butin, bouton Suivant} une fois l'écran du village posé (même lecture deux fois). */
+    /** {screen, loot, Next button} once the village screen is up (same reading twice). */
     static Object[] readVillage(Phone phone, Screen screen, double delay) {
         double end = Phone.now() + delay;
         String before = null;
@@ -900,7 +900,7 @@ final class Battle {
         }
     }
 
-    /** Passe au village suivant tant que le butin est trop faible. {écran, bouton Suivant}. */
+    /** Moves to the next village while the loot is too low. {screen, Next button}. */
     static Object[] chooseVillage(Phone phone, Screen screen) {
         Found button = null;
         for (int skipped = 0; skipped <= Config.FOLLOWERS_MAX; skipped++) {
@@ -934,8 +934,8 @@ final class Battle {
         return new Object[]{screen, button};
     }
 
-    /** Attend l'écran de fin et renvoie le bouton « Rentrer » (null : déjà revenu au village).
-     *  Capitule au bout de la durée max, ou quand les dégâts ne bougent plus. */
+    /** Waits for the end screen and returns the "Return Home" button (null: already back in the village).
+     *  Surrenders after the maximum duration, or when the damage stops moving. */
     static Found waitForEnd(Phone phone, int[] box, double delay, double duration, double begin) {
         double end = Phone.now() + delay;
         Screen screen = null;
@@ -1085,7 +1085,7 @@ final class Battle {
         }
     }
 
-    /** Après un blocage : tente de revenir à un écran connu. */
+    /** After a stall: tries to get back to a known screen. */
     static void recover(Phone phone, boolean builder) {
         try {
             Screen screen = phone.capture();
@@ -1111,8 +1111,8 @@ final class Battle {
     static final String[] KNOWN_BUTTONS = {"battle", "find_match", "attack", "end_battle", "next",
             "return_home", "search_return_home", "builder/battle", "builder/find", "builder/return_home", "chest", "continue"};
 
-    /** Chemin d'une capture si l'écran ne montre aucun bouton connu, deux fois à 3 s d'écart ;
-     *  null si un bouton connu est là. */
+    /** Path of a capture if the screen shows no known button, twice 3 s apart;
+     *  null if a known button is there. */
     static String unknownScreen(Phone phone) {
         List<String> names = new ArrayList<>();
         for (String n : KNOWN_BUTTONS) if (Templates.exists(n)) names.add(n);
@@ -1132,8 +1132,8 @@ final class Battle {
         return path != null ? path : "not saved";
     }
 
-    /** Village principal (false) ou base des ouvriers (true), d'après les boutons à l'écran ;
-     *  null si rien de reconnu en `delai` secondes. */
+    /** Main village (false) or Builder Base (true), judging by the buttons on screen;
+     *  null if nothing is recognized within `delay` seconds. */
     static Boolean detectVillage(Phone phone, double delay) {
         String[] main = {"battle", "find_match", "end_battle", "next"};
         String[] builders = {"builder/battle", "builder/find"};
@@ -1172,7 +1172,7 @@ final class Battle {
         return null;
     }
 
-    /** `duree` : capitulation au bout de ce temps (0 : jamais ; toujours 0 en base des ouvriers). */
+    /** `duration`: surrender after this time (0: never; always 0 in the Builder Base). */
     static void loop(Phone phone, int maxAttacks, boolean debug, boolean builder, double duration) {
         List<String> missing = new ArrayList<>();
         for (String n : builder ? new String[]{"builder/battle"} : Config.REQUIRED) {
@@ -1215,8 +1215,8 @@ final class Battle {
                 }
                 String unknown = unknownScreen(phone);
                 if (unknown != null && !retried) {
-                    // une fenêtre que le bot ne connaît pas (nouveautés, offre…) : Retour la ferme ;
-                    // au village il ouvre « Quitter ? », que le deuxième Retour referme
+                    // a window the bot does not know (news, offer…): Back closes it;
+                    // in the village it opens "Quit?", which the second Back closes
                     retried = true;
                     for (int i = 0; i < 2 && unknown != null; i++) {
                         log("  unknown screen: trying the Back key");
@@ -1243,7 +1243,7 @@ final class Battle {
                 + (SelfRepair.relearned.isEmpty() ? "" : " Buttons relearned automatically: " + String.join(", ", SelfRepair.relearned) + "."));
     }
 
-    // ── images de débogage ──
+    // ── debug images ──
 
     static String saveImage(Img img, String name) {
         String hour = new SimpleDateFormat("HHmmss", Locale.US).format(new Date());
@@ -1251,7 +1251,7 @@ final class Battle {
         return img.writeOut(f) ? f.getPath() : null;
     }
 
-    /** Rouge = zones interdites, bleu = cartes, vert = rangée du bord, rose/violet = sorts. */
+    /** Red = forbidden zones, blue = cards, green = edge row, pink/purple = spells. */
     static Img annotate(Screen screen, List<Card> cards, List<double[]> zones, List<int[]> path, Map<String, List<int[]>> spells) {
         Mat img = screen.img().mat();
         try {

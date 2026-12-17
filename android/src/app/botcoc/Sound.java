@@ -4,9 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
 
-/** Son du jeu coupé pendant que le bot joue (volume « média » muet), remis dès qu'il s'arrête,
- *  se met en pause ou que le jeu est caché. Un volume que tu avais déjà coupé n'est jamais remis.
- *  La marque dans les réglages sert après un plantage : le service remet le son en revenant. */
+/** Game sound muted while the bot plays ("media" volume muted), restored as soon as it stops,
+ *  pauses or the game is hidden. A volume you had already muted is never restored.
+ *  The mark in the settings is used after a crash: the service restores the sound when it comes back. */
 final class Sound {
     private Sound() {}
 
@@ -31,7 +31,7 @@ final class Sound {
         }
     }
 
-    /** Au démarrage du service : le son était resté coupé (plantage, service retiré). */
+    /** At service start: the sound had stayed muted (crash, service removed). */
     static synchronized void resume(Context c) {
         if (!AppSettings.prefs(c).getBoolean("soundMuted", false)) return;
         cutOff = true;

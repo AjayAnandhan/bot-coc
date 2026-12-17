@@ -7,8 +7,8 @@ import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 
-/** Le service d'accessibilité de Bot CoC : remis tout seul s'il a été retiré (permission
- *  WRITE_SECURE_SETTINGS donnée par adb), sans toucher aux services des autres applis. */
+/** The Bot CoC accessibility service: turned back on by itself if it was removed (the
+ *  WRITE_SECURE_SETTINGS permission is granted through adb), without touching other apps' services. */
 final class AccessRestorer {
     private AccessRestorer() {}
 
@@ -22,7 +22,7 @@ final class AccessRestorer {
         return false;
     }
 
-    /** true si le service est dans la liste (déjà, ou rajouté maintenant). */
+    /** true if the service is in the list (already, or added just now). */
     static boolean ensure(Context c) {
         if (active(c)) return true;
         if (c.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false;

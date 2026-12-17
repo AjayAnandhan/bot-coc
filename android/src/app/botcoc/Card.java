@@ -3,15 +3,15 @@ package app.botcoc;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Une carte de la barre des troupes. */
+/** A card of the troop bar. */
 final class Card {
     int x0, y0, x1, y1;
-    double color0 = 0.0;           // taux de couleur au début du combat
-    Integer number;                  // compteur « x50 » lu au début ; null = unité unique
-    String spell;                     // « precipitation », « rage »… ; null = pas un sort connu
+    double color0 = 0.0;           // color rate at the start of the battle
+    Integer number;                  // "x50" counter read at the start; null = single unit
+    String spell;                     // "haste", "rage"…; null = not a known spell
     boolean hero = false;
-    String knownOne;                   // modèle de templates/cartes/ qui l'a reconnue
-    final List<int[]> points = new ArrayList<>();   // où elle a été posée
+    String knownOne;                   // template from templates/cards/ that recognized it
+    final List<int[]> points = new ArrayList<>();   // where it was deployed
 
     Card(int x0, int y0, int x1, int y1) {
         this.x0 = x0;
@@ -20,7 +20,7 @@ final class Card {
         this.y1 = y1;
     }
 
-    /** Où toucher la carte : haut-centre, pour éviter les icônes du bas. */
+    /** Where to tap the card: top-center, to avoid the icons at the bottom. */
     int[] point() { return new int[]{(x0 + x1) / 2, y0 + (y1 - y0) * 2 / 5}; }
 
     String describe() {

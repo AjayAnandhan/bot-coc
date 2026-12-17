@@ -9,8 +9,8 @@ import org.opencv.imgproc.Imgproc;
 import java.io.File;
 import java.util.Arrays;
 
-/** Image 8 bits (1 canal gris ou 3 canaux BGR) dans un tableau Java : le ramasse-miettes s'en
- *  occupe. OpenCV ne travaille que sur des copies temporaires, libérées tout de suite. */
+/** 8-bit image (1 gray channel or 3 BGR channels) in a Java array: the garbage collector
+ *  handles it. OpenCV only works on temporary copies, freed right away. */
 final class Img {
     final int w, h, c;
     final byte[] p;
@@ -32,7 +32,7 @@ final class Img {
 
     int v(int x, int y) { return p[(y * w + x) * c] & 0xff; }
 
-    /** Le morceau [y0:y1, x0:x1], bornes ramenées dans l'image comme les tranches numpy. */
+    /** The piece [y0:y1, x0:x1], bounds clamped to the image like numpy slices. */
     Img crop(int x0, int y0, int x1, int y1) {
         x0 = Math.max(0, Math.min(w, x0));
         x1 = Math.max(x0, Math.min(w, x1));
@@ -94,7 +94,7 @@ final class Img {
         }
     }
 
-    /** cv2.resize(img, None, fx=f, fy=f) : même calcul de la taille d'arrivée qu'OpenCV. */
+    /** cv2.resize(img, None, fx=f, fy=f): same output-size computation as OpenCV. */
     Img factor(double f, int interp) {
         Mat a = mat(), b = new Mat();
         try {
@@ -117,7 +117,7 @@ final class Img {
         return s;
     }
 
-    /** Écart type de toutes les valeurs (canaux confondus), comme img.std(). */
+    /** Standard deviation of all the values (channels merged), like img.std(). */
     double stdDev() {
         int n = p.length;
         if (n == 0) return 0;
@@ -153,7 +153,7 @@ final class Img {
 
     Img copyOf() { return new Img(w, h, c, p.clone()); }
 
-    // ── petits calculs à la numpy ──
+    // ── small numpy-like computations ──
 
     static double median(double[] v) {
         if (v.length == 0) return Double.NaN;
@@ -169,10 +169,10 @@ final class Img {
         return median(t);
     }
 
-    /** round() de Python : au plus proche, et à égalité vers le pair. */
+    /** Python's round(): to the nearest, and on a tie toward the even number. */
     static int roundShape(double x) { return (int) Math.rint(x); }
 
-    /** Plages [début, fin) où un masque 1D est vrai. */
+    /** Ranges [start, end) where a 1D mask is true. */
     static java.util.List<int[]> segments(boolean[] m) {
         java.util.List<int[]> r = new java.util.ArrayList<>();
         int begin = -1;

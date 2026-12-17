@@ -1,8 +1,7 @@
 package app.botcoc;
 
-/** Le téléphone lui-même : images du partage d'écran, doigts du service d'accessibilité. Tant
- *  que Clash of Clans n'est pas au premier plan, le bot se met en pause (il ne touche jamais une
- *  autre appli). */
+/** The phone itself: screen-sharing frames, accessibility-service fingers. As long as
+ *  Clash of Clans is not in the foreground, the bot pauses (it never touches another app). */
 final class AndroidPhone extends Phone {
     private int w, h;
 
@@ -30,8 +29,8 @@ final class AndroidPhone extends Phone {
         return c;
     }
 
-    /** Attend que le jeu revienne au premier plan (notification ouverte, autre appli, écran
-     *  verrouillé…). */
+    /** Waits for the game to come back to the foreground (notification shade open, another app, screen
+     *  locked…). */
     private void awaitGame() {
         BotService s = service();
         if (s.gameInForeground() && !Overlay.panelVisible) return;

@@ -16,18 +16,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Après une mise à jour du jeu, un bouton redessiné reste presque toujours à la même place.
- *  Quand plus rien n'est reconnu, le bot regarde ce qu'il y a à la place habituelle de ses
- *  boutons : si ça ressemble encore à moitié à l'un d'eux, il le touche, et si l'écran que ce
- *  bouton ouvre d'habitude arrive, il refait son image tout seul. Comme reparer() sur le PC. */
+/** After a game update, a redrawn button almost always stays in the same place.
+ *  When nothing is recognized anymore, the bot looks at what is at the usual place of its
+ *  buttons: if it still half-resembles one of them, it taps it, and if the screen that
+ *  button usually opens arrives, it redoes its image by itself. Like repair() on the PC. */
 final class SelfRepair {
     private SelfRepair() {}
 
     static final double FLOOR = 0.5;
-    static double after = 10.0;      // s sans rien reconnaître avant d'essayer
+    static double after = 10.0;      // s without recognizing anything before trying
 
     private static final Map<String, String[]> FOLLOW_UPS = new HashMap<>();
-    // boutons qu'on ne touche pas pour les vérifier : refaits quand leur voisin habituel est là
+    // buttons that are not tapped to check them: redone when their usual neighbor is there
     private static final Map<String, String> WITNESSES = new HashMap<>();
 
     static {
@@ -62,7 +62,7 @@ final class SelfRepair {
         }
     }
 
-    /** Version du jeu à la dernière attaque réussie ("" : jamais notée). */
+    /** Game version at the last successful attack ("": never noted). */
     static String checkedVersion() { return read().optString("game", ""); }
 
     static void noteVersion(String version) {
@@ -84,7 +84,7 @@ final class SelfRepair {
         return (double) gap / a.p.length < 6;
     }
 
-    /** Refait l'image d'un bouton d'après l'écran ; l'ancienne est gardée dans templates/anciens/. */
+    /** Redoes a button's image from the screen; the old one is kept in templates/previous/. */
     private static void learn(Found c, Screen screen, String proof) {
         File f = new File(Config.templates(), c.name + ".png");
         File previous = new File(new File(Config.templates(), "previous"), c.name + ".png");
@@ -117,10 +117,10 @@ final class SelfRepair {
                 + Math.round(c.score * 100) + " % like its image (" + proof + ")");
     }
 
-    /** Cherche parmi `noms` un bouton qui a changé d'allure sans changer de place et refait son
-     *  image, une fois sûr que c'est bien lui : l'écran qu'il ouvre arrive après l'avoir touché
-     *  (SUITES), ou son voisin habituel est à l'écran (TEMOINS). Ne touche rien tant qu'un bouton
-     *  connu est affiché, ni si `toucher` est faux. Renvoie le nom du bouton réappris, sinon null. */
+    /** Looks among `names` for a button that changed look without changing place and redoes its
+     *  image, once sure it is really it: the screen it opens arrives after tapping it
+     *  (FOLLOW_UPS), or its usual neighbor is on screen (WITNESSES). Touches nothing while a known
+     *  button is displayed, nor if `touch` is false. Returns the name of the relearned button, else null. */
     static String fix(Phone phone, List<String> names, boolean touch) {
         List<String> knowns = new ArrayList<>();
         if (touch) {
@@ -160,7 +160,7 @@ final class SelfRepair {
         }
         if (c == null) return null;
         phone.nap(0.5);
-        if (!frozen(screen, phone.capture(), c.box)) return null;     // une animation, pas un bouton
+        if (!frozen(screen, phone.capture(), c.box)) return null;     // an animation, not a button
         trials.merge(c.name, 1, Integer::sum);
         BotLog.log("  nothing known on screen, but what sits in the spot of '" + c.name + "' looks "
                 + Math.round(c.score * 100) + " % like it: tapping it to see");
@@ -175,7 +175,7 @@ final class SelfRepair {
                 return null;
             }
             Templates.everywhere(c.name);
-            if (Templates.locate(e, c.name) != null) return null;  // reconnu maintenant : il était juste caché
+            if (Templates.locate(e, c.name) != null) return null;  // recognized now: it was just hidden
             for (String n : FOLLOW_UPS.get(c.name)) {
                 boolean la = n.equals("bar") ? BuilderBase.readBar(e).valid() : Templates.locate(e, n) != null;
                 if (la) {
@@ -183,7 +183,7 @@ final class SelfRepair {
                     return c.name;
                 }
             }
-            if (Phone.now() - begin > 6 && frozen(screen, e, c.box)) break;   // le toucher n'a rien fait
+            if (Phone.now() - begin > 6 && frozen(screen, e, c.box)) break;   // tapping it did nothing
         }
         BotLog.log("  the expected screen didn't appear: keeping the old image of '" + c.name + "'");
         return null;

@@ -12,7 +12,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Journal du bot : écran (pastille, appli), fichier journal.txt et sortie standard. */
+/** Bot log: screen (pill, app), log.txt file and standard output. */
 final class BotLog {
     private BotLog() {}
 

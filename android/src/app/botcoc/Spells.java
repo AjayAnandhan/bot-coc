@@ -15,13 +15,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /** What each spell is for: where it goes and when. A spell is known by the file name of its card
- *  picture in templates/sorts/ (rage.png, lightning.png, foudre.png...).
- *
+ *  picture in templates/spells/ (rage.png, lightning.png...).
+ *  
  *  - Support spells (rage, haste, healing, invisibility, clone) go on the troop groups.
  *  - Every other spell (lightning, earthquake, freeze, poison, jump...) goes on a building. The
- *    bot finds that building by matching the pictures in templates/cibles/<spell>/ (for lightning:
- *    templates/cibles/lightning/air_defense_1.png, air_defense_2.png...). No picture, no target:
- *    the spell is kept and the log says so. */
+ *  bot finds that building by matching the pictures in templates/targets/<spell>/ (for lightning:
+ *  templates/targets/lightning/air_defense_1.png, air_defense_2.png...). No picture, no target:
+ *  the spell is kept and the log says so. */
 final class Spells {
     private Spells() {}
 

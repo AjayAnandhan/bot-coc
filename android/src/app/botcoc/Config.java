@@ -2,21 +2,21 @@ package app.botcoc;
 
 import java.io.File;
 
-/** Réglages du bot : les mêmes valeurs que bot_coc.py sur le PC. */
+/** Bot settings: the same values as bot_coc.py on the PC. */
 final class Config {
     private Config() {}
 
     static final String GAME = "com.supercell.clashofclans";
 
-    static final double THRESHOLD = 0.80;            // confiance minimale pour reconnaître un bouton
-    static final double POPUP_THRESHOLD = 0.92;      // popups/*.png : touchés dès qu'ils sont vus
-    static final double DOWNSCALE = 0.5;         // recherche en demi-résolution
+    static final double THRESHOLD = 0.80;            // minimum confidence to recognize a button
+    static final double POPUP_THRESHOLD = 0.92;      // popups/*.png: tapped as soon as they are seen
+    static final double DOWNSCALE = 0.5;         // search at half resolution
     static final double[] SCALES = {1.0, 0.95, 1.05, 0.9, 1.1, 0.85, 1.15, 0.8, 1.2, 0.75, 1.25, 0.7, 1.3};
 
     static final int DARK_WEIGHT = 120;
     static final int FOLLOWERS_MAX = 30;
 
-    static final long PRESS_MS = 20;             // durée d'une touche
+    static final long PRESS_MS = 20;             // duration of a tap
     static final long GAP_MS = 22;             // pause entre deux touches
     static final int PINCHES = 2;
     static final long PINCH_MS = 140;
@@ -36,10 +36,10 @@ final class Config {
     static final int EXTRA = 2;
 
     static final double[][] FIXED_UI = {
-            {0.00, 0.00, 0.18, 0.30},     // butin disponible, nom du joueur
+            {0.00, 0.00, 0.18, 0.30},     // available loot, player name
             {0.80, 0.00, 1.00, 0.24},     // ressources
             {0.42, 0.00, 0.58, 0.14},     // chrono
-            {0.84, 0.48, 1.00, 0.80}};    // « Suivant », dégâts, bouton de vitesse
+            {0.84, 0.48, 1.00, 0.80}};    // "Next", damage, speed button
 
     static final String[] REQUIRED = {"battle", "find_match", "end_battle", "next", "return_home"};
 
@@ -50,12 +50,12 @@ final class Config {
     static final int STAR_THRESHOLD = 46;
     static final double STAR_BONUS = 15.0;
 
-    // réglés par l'appli à chaque lancement
+    // set by the app at every launch
     static long minTotalLoot = 2_200_000;
-    static long minGold = -1, minElixir = -1, minDark = -1;     // -1 : pas de minimum pour cette ressource
+    static long minGold = -1, minElixir = -1, minDark = -1;     // -1: no minimum for this resource
     static double surrenderIfFrozen = 6.0;                      // 0 : jamais
-    static int attacks = 0;                                  // 0 : sans fin
-    static double duration = 0;                                  // 0 : pas de limite
+    static int attacks = 0;                                  // 0: endless
+    static double duration = 0;                                  // 0: no limit
     static String village = "auto";                           // auto, principal, ouvriers
     static boolean debug = false;
 
@@ -63,7 +63,7 @@ final class Config {
 
     private static boolean opencv = false;
 
-    /** Charge OpenCV (une fois). */
+    /** Loads OpenCV (once). */
     static synchronized void opencv() {
         if (opencv) return;
         System.loadLibrary("opencv_java4");
