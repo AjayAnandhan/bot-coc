@@ -31,6 +31,7 @@ public final class CaptureService extends Service {
     static final String DEMARRER = "fr.glime.botcoc.DEMARRER";
     static final String ARRETER = "fr.glime.botcoc.ARRETER";
     static final String FERMER = "fr.glime.botcoc.FERMER";
+    static final String PAUSE = "fr.glime.botcoc.PAUSE";
     private static final String CANAL = "bot";
     private static final String CANAL_FIN = "fin";
     private static final int NOTIF = 1, NOTIF_FIN = 2;
@@ -86,6 +87,10 @@ public final class CaptureService extends Service {
         String action = intent != null ? intent.getAction() : null;
         if (ARRETER.equals(action)) {
             Controle.arreter();
+            return START_NOT_STICKY;
+        }
+        if (PAUSE.equals(action)) {
+            Controle.basculerPause();
             return START_NOT_STICKY;
         }
         if (FERMER.equals(action)) {
@@ -275,7 +280,8 @@ public final class CaptureService extends Service {
 
     private Notification notification() {
         boolean marche = Controle.enMarche();
-        String titre = marche ? "Bot CoC: attack " + Controle.attaque + (Controle.total > 0 ? " / " + Controle.total : "") : "Bot CoC ready";
+        boolean enPause = marche && Controle.pause;
+        String titre = marche ? "Bot CoC" + (enPause ? " (paused)" : "") + ": attack " + Controle.attaque + (Controle.total > 0 ? " / " + Controle.total : "") : "Bot CoC ready";
         String texte = marche
             ? "Total attacks: " + Controle.totalAttaquesSession
                 + " · " + Controle.suivants + " Next"
@@ -294,6 +300,7 @@ public final class CaptureService extends Service {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, ouvrir, PendingIntent.FLAG_IMMUTABLE));
         if (marche) {
+            b.addAction(new Notification.Action.Builder(null, enPause ? "Resume" : "Pause", action(PAUSE)).build());
             b.addAction(new Notification.Action.Builder(null, "Stop", action(ARRETER)).build());
         } else {
             b.addAction(new Notification.Action.Builder(null, "Close", action(FERMER)).build());

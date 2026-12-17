@@ -21,6 +21,10 @@ final class Controle {
     static volatile Etat etat = Etat.ARRETE;
     static volatile int attaque = 0, total = 0, faites = 0, suivants = 0, blocages = 0, totalAttaquesSession = 0;
     static volatile boolean arretDemande = false;
+    /** Pause demandée par l'utilisateur (pastille, appli, notification) : le bot garde tout (compteurs,
+     *  fil, chronos) et s'arrête au prochain point de contrôle. */
+    static volatile boolean pause = false;
+    private static long debutPauseNs = 0, totalPauseNs = 0;
     static volatile String derniereFin = null;
     private static Thread fil;
     private static volatile String fluxSeul;      // id of a flow started alone from the Automations page
@@ -38,11 +42,58 @@ final class Controle {
 
     static void verifier() {
         if (arret || Thread.currentThread().isInterrupted()) throw new Arret();
+        if (pause) attendrePause();
+    }
+
+    /** Bloque le fil du bot tant que la pause dure ; un arrêt la lève tout de suite. */
+    private static void attendrePause() {
+        try {
+            while (pause && !arret) Thread.sleep(150);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Arret();
+        }
+        if (arret || Thread.currentThread().isInterrupted()) throw new Arret();
+    }
+
+    /** Temps passé en pause (s) : Tel.maintenant() le retire, donc les chronos du combat (durée max,
+     *  écran figé, sorts, attentes) s'arrêtent pendant la pause au lieu de la compter. */
+    static synchronized double decalage() {
+        long ns = totalPauseNs;
+        if (debutPauseNs != 0) ns += System.nanoTime() - debutPauseNs;
+        return ns / 1e9;
+    }
+
+    /** Met le bot en pause ou le reprend, sans toucher aux compteurs. */
+    static void pause(boolean oui) {
+        synchronized (Controle.class) {
+            if (!enMarche() || pause == oui) return;
+            if (oui) {
+                debutPauseNs = System.nanoTime();
+                pause = true;
+            } else {
+                finPause();
+            }
+        }
+        Journal.log(oui ? "Paused by you." : "Resumed.");
+        if (oui) etat(Etat.PAUSE);
+        else if (etat == Etat.PAUSE) etat(Etat.MARCHE);
+        prevenir();
+    }
+
+    static void basculerPause() { pause(!pause); }
+
+    /** Ferme la pause en cours en gardant le temps écoulé. */
+    private static synchronized void finPause() {
+        if (debutPauseNs != 0) totalPauseNs += System.nanoTime() - debutPauseNs;
+        debutPauseNs = 0;
+        pause = false;
     }
 
     static synchronized boolean enMarche() { return fil != null && fil.isAlive(); }
 
     static void etat(Etat e) {
+        if (pause && e == Etat.MARCHE) e = Etat.PAUSE;
         if (etat != e) {
             etat = e;
             prevenir();
@@ -114,6 +165,7 @@ final class Controle {
         }
         arret = false;
         arretDemande = false;
+        finPause();
         derniereFin = null;
         attaque = faites = suivants = blocages = totalAttaquesSession = 0;
         total = Config.attaques;
@@ -185,6 +237,7 @@ final class Controle {
             FlowRuntime.end();
             fluxSeul = null;
             synchronized (Controle.class) { fil = null; }
+            finPause();
             etat = Etat.ARRETE;
             prevenir();
         }

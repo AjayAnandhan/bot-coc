@@ -48,7 +48,7 @@ final class Overlay {
     private WindowManager.LayoutParams lpPastille;
     private LinearLayout panneau;
     private WindowManager.LayoutParams lpPanneau;
-    private TextView gros, details, bouton, journal;
+    private TextView gros, details, bouton, boutonPause, journal;
     private boolean jeuVisible = false, panneauOuvert = false, pastilleAffichee = false, panneauAffiche = false;
     private long fermeDehors = 0;
     private volatile long finGeste = 0;
@@ -183,10 +183,20 @@ final class Overlay {
         bouton.setLetterSpacing(0.02f);
         bouton.setBackground(fond(VIOLET, px(14), 0, 0));
         bouton.setOnClickListener(v -> appuyer());
-        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(-1, px(34));
+        boutonPause = texte(13, MAUVE, true);
+        boutonPause.setGravity(Gravity.CENTER);
+        boutonPause.setLetterSpacing(0.02f);
+        boutonPause.setOnClickListener(v -> basculerPause());
+        boutonPause.setVisibility(View.GONE);
+        LinearLayout boutons = new LinearLayout(service);
+        boutons.addView(bouton, new LinearLayout.LayoutParams(0, px(34), 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(34), 1);
+        lp.leftMargin = px(8);
+        boutons.addView(boutonPause, lp);
+        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(-1, -2);
         lb.topMargin = px(10);
         lb.bottomMargin = px(8);
-        panneau.addView(bouton, lb);
+        panneau.addView(boutons, lb);
         View trait = new View(service);
         trait.setBackgroundColor(TRAIT);
         panneau.addView(trait, new LinearLayout.LayoutParams(-1, Math.max(1, Math.round(dp))));
@@ -296,6 +306,12 @@ final class Overlay {
         }
     }
 
+    /** Pause / reprise : le bot garde ses compteurs et reprend où il s'était arrêté. */
+    private void basculerPause() {
+        relancerMinuterie();
+        Controle.basculerPause();
+    }
+
     /** Ni jeu à l'écran ni bot depuis 2 min : on rend le partage d'écran et on coupe le service
      *  d'accessibilité (tous deux se rallument sans question au prochain lancement). */
     private void fermerPartageInutile() {
@@ -356,14 +372,14 @@ final class Overlay {
             if (Controle.enMarche()) f |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
             else f &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
             // écran au minimum tant que le bot joue ; normal à l'arrêt, panneau ouvert ou jeu caché
-            boolean sombre = (Controle.enMarche() && jeuVisible && !panneauOuvert) || System.currentTimeMillis() < essaiLumiereJusqua;
+            boolean sombre = (Controle.enMarche() && !Controle.pause && jeuVisible && !panneauOuvert) || System.currentTimeMillis() < essaiLumiereJusqua;
             float lumiere = sombre ? LUMIERE_BOT : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             if (f != lpPastille.flags || lumiere != lpPastille.screenBrightness) {
                 lpPastille.flags = f;
                 lpPastille.screenBrightness = lumiere;
                 if (pastilleAffichee) wm.updateViewLayout(pastille, lpPastille);
             }
-            Son.couper(service, Controle.enMarche() && jeuVisible);
+            Son.couper(service, Controle.enMarche() && !Controle.pause && jeuVisible);
         } catch (RuntimeException ignored) {
         }
     }
@@ -372,7 +388,10 @@ final class Overlay {
         boolean marche = Controle.enMarche();
         int n = marche ? Controle.attaque : Controle.faites;
         String total = Controle.total > 0 ? String.valueOf(Controle.total) : marche ? "∞" : String.valueOf(prefs.getInt("attaques", 14));
+        boolean enPause = marche && Controle.pause;
         compte.setText(n + " / " + total);
+        compte.setTextColor(enPause ? ORANGE : TEXTE);
+        gros.setTextColor(enPause ? ORANGE : TEXTE);
         int couleur;
         switch (Controle.etat) {
             case MARCHE: couleur = VERT; break;
@@ -385,6 +404,10 @@ final class Overlay {
         int b = Controle.blocages;
         details.setText("/ " + total + " attacks · " + Controle.suivants + " Next · " + b + " block" + (b > 1 ? "s" : ""));
         bouton.setText(marche ? "Stop" : "Start");
+        boutonPause.setVisibility(marche ? View.VISIBLE : View.GONE);
+        boutonPause.setText(enPause ? "Resume" : "Pause");
+        boutonPause.setTextColor(enPause ? Color.BLACK : MAUVE);
+        boutonPause.setBackground(enPause ? fond(ORANGE, px(14), 0, 0) : fond(NOIR, px(14), VIOLET, dp));
         majVisibilite();
     }
 

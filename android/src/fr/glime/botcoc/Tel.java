@@ -45,5 +45,6 @@ abstract class Tel {
         Controle.verifier();
     }
 
-    static double maintenant() { return System.nanoTime() / 1e9; }
+    /** Horloge du bot : le temps passé en pause n'y compte pas. */
+    static double maintenant() { return System.nanoTime() / 1e9 - Controle.decalage(); }
 }

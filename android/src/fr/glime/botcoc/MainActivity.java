@@ -36,13 +36,13 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private static final int NOIR = 0xFF000000, CARTE = 0xFF0A0A0A, BORD = 0xFF3A0A55, VIOLET = 0xFF61008A;
     private static final int VIOLET_CLAIR = 0xFFC79BE0, TEXTE = 0xFFEEEEEE, DOUX = 0xFF9A8AA6;
-    private static final int ROUGE = 0xFFFF6B6B, VERT = 0xFF7FD18B, GRIS_JOURNAL = 0xFFBDBDBD;
+    private static final int ROUGE = 0xFFFF6B6B, VERT = 0xFF7FD18B, GRIS_JOURNAL = 0xFFBDBDBD, ORANGE = 0xFFE0A83A;
 
     private SharedPreferences prefs;
     private float dp;
     private final List<Runnable> majs = new ArrayList<>();
     private final List<View> reglables = new ArrayList<>();
-    private TextView alerte, bouton, nombre, mot, petits, titreJournal, phase, detail, journal;
+    private TextView alerte, bouton, boutonPause, nombre, mot, petits, titreJournal, phase, detail, journal;
     private ScrollView defileJournal;
     private LinearLayout etatVue;
     private String phaseTexte = "Ready", detailTexte = "Choose your settings, then start the bot.";
@@ -268,6 +268,12 @@ public final class MainActivity extends Activity {
         bouton.setOnClickListener(v -> appuyer());
         col.addView(bouton, marge(-1, px(48), 22));
 
+        boutonPause = texte(16, VIOLET_CLAIR, true);
+        boutonPause.setGravity(Gravity.CENTER);
+        boutonPause.setOnClickListener(v -> Controle.basculerPause());
+        boutonPause.setVisibility(View.GONE);
+        col.addView(boutonPause, marge(-1, px(44), 8));
+
         LinearLayout compteurs = new LinearLayout(this);
         compteurs.setOrientation(LinearLayout.VERTICAL);
         compteurs.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -352,8 +358,14 @@ public final class MainActivity extends Activity {
         bouton.setText(marche ? "■  Stop" : "▶  Start");
         bouton.setTextColor(marche ? VIOLET_CLAIR : 0xFFFFFFFF);
         bouton.setBackground(fond(marche ? NOIR : VIOLET, px(14), VIOLET, marche ? px(2) : 0));
+        boolean enPause = marche && Controle.pause;
+        boutonPause.setVisibility(marche ? View.VISIBLE : View.GONE);
+        boutonPause.setText(enPause ? "▶  Resume" : "❚❚  Pause");
+        boutonPause.setTextColor(enPause ? 0xFF000000 : VIOLET_CLAIR);
+        boutonPause.setBackground(enPause ? fond(ORANGE, px(14), ORANGE, 0) : fond(NOIR, px(14), BORD, Math.max(1, px(1))));
         int n = marche ? Controle.attaque : Controle.faites;
         nombre.setText(String.valueOf(n));
+        nombre.setTextColor(enPause ? ORANGE : 0xFFFFFFFF);
         mot.setText(n > 1 ? "attacks" : "attack");
         int b = Controle.blocages;
         petits.setText(Controle.suivants + " Next · " + b + (b > 1 ? " blocks" : " block"));
@@ -386,6 +398,8 @@ public final class MainActivity extends Activity {
         else if (t.matches(".*(surrender|→ confirm).*")) phaseTexte = "Surrendering";
         else if (t.matches(".*(→ go home|already back).*")) phaseTexte = "Returning to the village";
         else if (t.startsWith("Blocked")) phaseTexte = "Blocked, retrying";
+        else if (t.startsWith("Paused by you")) phaseTexte = "Paused";
+        else if (t.startsWith("Resumed")) phaseTexte = "Resumed";
         else if (t.contains("game hidden")) phaseTexte = "Paused: the game is hidden";
         else if (t.contains("foreground")) phaseTexte = "Back in the game";
         else if (t.startsWith("Done:")) phaseTexte = "Finished";
@@ -400,7 +414,8 @@ public final class MainActivity extends Activity {
         defileJournal.setVisibility(historique ? View.VISIBLE : View.GONE);
         etatVue.setVisibility(historique ? View.GONE : View.VISIBLE);
         phase.setText(phaseTexte);
-        phase.setTextColor(phaseTexte.contains("Blocked") ? ROUGE : phaseTexte.equals("Finished") ? VERT : 0xFFFFFFFF);
+        phase.setTextColor(phaseTexte.contains("Blocked") ? ROUGE : phaseTexte.equals("Finished") ? VERT
+                : phaseTexte.startsWith("Paused") ? ORANGE : 0xFFFFFFFF);
         detail.setText(detailTexte);
         if (!historique) return;
         SpannableStringBuilder sb = new SpannableStringBuilder();
