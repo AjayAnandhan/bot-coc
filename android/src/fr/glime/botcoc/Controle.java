@@ -19,7 +19,7 @@ final class Controle {
 
     static volatile boolean arret = false;
     static volatile Etat etat = Etat.ARRETE;
-    static volatile int attaque = 0, total = 0, faites = 0, suivants = 0, blocages = 0;
+    static volatile int attaque = 0, total = 0, faites = 0, suivants = 0, blocages = 0, totalAttaquesSession = 0;
     static volatile boolean arretDemande = false;
     static volatile String derniereFin = null;
     private static Thread fil;
@@ -55,7 +55,12 @@ final class Controle {
         prevenir();
     }
 
-    static void faite(int n) { faites = n; prevenir(); }
+   
+    static void attaqueTerminee(int n) {
+        faites = n;
+        totalAttaquesSession++;
+        prevenir();
+    }
 
     static void suivant() { suivants++; prevenir(); }
 
@@ -110,7 +115,7 @@ final class Controle {
         arret = false;
         arretDemande = false;
         derniereFin = null;
-        attaque = faites = suivants = blocages = 0;
+        attaque = faites = suivants = blocages = totalAttaquesSession = 0;
         total = Config.attaques;
         etat = Etat.MARCHE;
         Journal.ouvrir(new File(Config.debugDossier(), "journal.txt"));

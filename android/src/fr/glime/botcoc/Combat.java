@@ -1202,7 +1202,7 @@ final class Combat {
                 if (nuit) Nuit.uneAttaque(tel, faites + 1, debug, duree);
                 else uneAttaque(tel, faites + 1, debug);
                 faites++;
-                Controle.faite(faites);
+                Controle.attaqueTerminee(faites);
                 echecs = 0;
                 retourEssaye = false;
                 if (version != null && !version.equals(verifiee)) {
